@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CREDITS — post-quantum song ownership</title>
+<meta name="description" content="Co-writers sign who owns a song with post-quantum keys. A copy registered later is caught by the song's own sound, on-chain, and its money goes back to the real writers.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <nav class="nav">
+    <div class="brand">CRE<b>DITS</b></div>
+    <a class="cta" href="/app">Open the live demo →</a>
+  </nav>
+
+  <header class="hero">
+    <span class="tag">Post-Quantum dApp · QoreChain</span>
+    <h1>A thief stole <span class="q">$23 million</span> in song royalties.<br>The writers spent years proving the songs were theirs.</h1>
+    <p class="lede">CREDITS makes that proof instant. Co-writers sign who owns a song with post-quantum keys. When a thief registers a copy — even re-pitched or re-encoded so it sounds like a different track — the contract catches it by the song's own sound and sends the stolen money back, in one transaction.</p>
+    <div class="row">
+      <a class="btn" href="/app">Catch a copy, live →</a>
+      <a class="btn ghost" href="#how">How it works</a>
+    </div>
+  </header>
+
+  <section class="sec" id="problem">
+    <h2>The problem is real, and expensive</h2>
+    <p class="muted">Royalties go missing in two ordinary ways — and both take years to put right.</p>
+    <div class="grid">
+      <div class="card"><h3>False claims</h3><p>In the MediaMuv case the U.S. DOJ charged a scheme that took <b>$20.8M–$23M</b> in YouTube royalties through false claims on roughly <b>50,000 songs</b>. The real writers had to prove ownership after the fact.</p></div>
+      <div class="card"><h3>Disputed splits</h3><p>When co-writers register different percentages, the money freezes. Songtrust: if one writer claims 70% and another 40%, "your royalties will be withheld until it's resolved." Some disputes run for years.</p></div>
+      <div class="card"><h3>Unmatched millions</h3><p>The Mechanical Licensing Collective reported roughly <b>$328M</b> in unmatched royalties — money owed to writers nobody has matched to a song.</p></div>
+      <div class="card"><h3>What CREDITS gives a writer</h3><p>A dated, post-quantum-signed proof of ownership, a licence desk that splits money on the spot, and a way to catch a copy by its sound — on-chain.</p></div>
+    </div>
+  </section>
+
+  <section class="sec" id="how">
+    <h2>How it works</h2>
+    <p class="muted">Three moves, all on QoreChain's Diana testnet.</p>
+    <div class="steps">
+      <div class="step"><span class="n">01</span><div><b>Sign.</b> Co-writers sign the split sheet — title, the song's acoustic fingerprint, each writer's share and payout address — with their ML-DSA-87 key. The contract verifies every signature on-chain with QoreChain's <span class="mono">pqcVerify</span> and <span class="mono">pqcKeyStatus</span> precompiles. The song is live only when all have signed.</div></div>
+      <div class="step"><span class="n">02</span><div><b>License.</b> Anyone licenses the song and the payment splits to the writers in the same transaction. Income for a brand-new registration waits in escrow during a challenge window.</div></div>
+      <div class="step"><span class="n">03</span><div><b>Catch.</b> Register a copy and anyone can challenge it. The contract compares the two songs' fingerprints on-chain; if they match and the copy is newer, it freezes the copy and redirects its money to the real writers.</div></div>
+    </div>
+    <div class="row"><a class="btn" href="/app">See it happen →</a></div>
+  </section>
+
+  <section class="sec">
+    <h2>Why post-quantum</h2>
+    <p class="muted">A signed-ownership registry is exactly what a quantum attacker breaks: steal a writer's ordinary key and you could forge a backdated claim. CREDITS is built on QoreChain so that a stolen classical key can't forge anything — a guarantee we verified on the live testnet with real transactions, seven ways. The live demo lets you try to break it yourself.</p>
+    <div class="row"><a class="btn ghost" href="/app#attack">Try to forge a claim →</a></div>
+  </section>
+
+  <div class="foot">CREDITS · built on QoreChain Diana testnet · post-quantum song ownership, licensing and copy-catching.</div>
+</div>
+</body>
+</html>

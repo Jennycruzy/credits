@@ -5,3 +5,5 @@ out/
 cache/
 node_modules/
 .env
+demo-config.json
+web/node_modules

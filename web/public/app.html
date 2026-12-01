@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CREDITS — live demo</title>
+<meta name="description" content="Catch a stolen song copy on-chain and send its money back to the real writers — live on QoreChain Diana testnet.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <nav class="nav">
+    <div class="brand"><a href="/" style="text-decoration:none">CRE<b>DITS</b></a></div>
+    <a class="cta" id="explorer" target="_blank" href="#">View contract on explorer ↗</a>
+  </nav>
+
+  <section class="sec" style="border-top:0;padding-top:34px">
+    <span class="tag">Live on QoreChain Diana testnet</span>
+    <h2>Catch a stolen copy, on-chain</h2>
+    <p class="muted">Every button here sends a real transaction. The song "Midnight Oil" is already registered and signed by its two co-writers. Play the thief, then watch the contract send the money back.</p>
+
+    <div class="card songcard" id="original">
+      <div>
+        <div style="font-size:19px;font-weight:600">“Midnight Oil” <span class="k" id="o-id"></span></div>
+        <div class="writers" id="o-writers">loading…</div>
+      </div>
+      <div style="text-align:right">
+        <span class="pill live" id="o-state">live</span>
+        <div class="k" style="margin-top:10px">escrow</div>
+        <div class="stat" id="o-escrow">—</div>
+      </div>
+    </div>
+
+    <div class="steps" style="margin-top:28px">
+      <div class="step"><span class="n">01</span>
+        <div style="flex:1"><b>A thief registers a copy.</b><div class="k">Same audio fingerprint, a new split sheet — signed with the thief's own post-quantum key.</div></div>
+        <button class="btn" id="b1" onclick="act('register-copy',this)">Register copy</button></div>
+      <div class="step"><span class="n">02</span>
+        <div style="flex:1"><b>Someone licenses the copy.</b><div class="k">0.02 QOR is paid — and held in escrow while the copy is inside its challenge window.</div></div>
+        <button class="btn" id="b2" disabled onclick="act('license-copy',this)">License copy</button></div>
+      <div class="step"><span class="n">03</span>
+        <div style="flex:1"><b>Challenge the copy.</b><div class="k">The contract compares fingerprints on-chain. Match + newer → the copy freezes and its money goes to the real writers.</div></div>
+        <button class="btn" id="b3" disabled onclick="act('challenge',this)">Catch it</button></div>
+    </div>
+
+    <div class="card" id="copycard" style="margin-top:18px;display:none">
+      <div class="songcard"><div><b>The copy</b> <span class="k" id="c-id"></span></div>
+        <div style="text-align:right"><span class="pill" id="c-state">—</span><div class="k" style="margin-top:8px">escrow</div><div class="stat" id="c-escrow">—</div></div></div>
+    </div>
+    <div class="log" id="log">ready.</div>
+  </section>
+
+  <section class="sec" id="attack">
+    <h2>Try to forge a claim</h2>
+    <p class="muted">CREDITS rests on one thing: a stolen ordinary (classical) key can't forge ownership. These run live against the chain and the contract — they should all be refused.</p>
+    <div class="grid">
+      <div class="card"><h3>Change a payout address with a stolen classical key</h3><p>Call the contract's payee-change with a bogus quantum signature.</p>
+        <div class="row"><button class="btn ghost" onclick="attack('change-payee',this)">Attempt it</button></div><div class="k" id="a-change" style="margin-top:10px"></div></div>
+      <div class="card"><h3>Transact with the classical key only</h3><p>Send a chain transaction from a post-quantum account without its quantum signature.</p>
+        <div class="row"><button class="btn ghost" onclick="attack('classical-only',this)">Attempt it</button></div><div class="k" id="a-classical" style="margin-top:10px"></div></div>
+    </div>
+    <p class="muted" style="margin-top:12px">Verified on the live testnet, reproducible from the repo:</p>
+    <table>
+      <tr><td>Signature-verify precompile — 785 forgery attempts</td><td class="y">all rejected</td></tr>
+      <tr><td>Classical-only transaction from a PQ account</td><td class="y">rejected (code 20)</td></tr>
+      <tr><td>Substitute the attacker's own quantum key</td><td class="y">rejected (code 21)</td></tr>
+      <tr><td>Scoped EVM window — out-of-scope target / over cap</td><td class="y">rejected</td></tr>
+      <tr><td>Degenerate ML-KEM sealing key</td><td class="y">rejected server-side</td></tr>
+    </table>
+  </section>
+
+  <div class="foot">Every action is a real transaction on QoreChain Diana testnet. Contract: <span class="mono" id="f-addr"></span></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const logEl=$('#log');
+function log(m,cls){logEl.innerHTML=(cls?`<span class="${cls}">${m}</span>`:m)+"\n"+logEl.innerHTML;}
+async function load(){
+  const s=await (await fetch('/api/state')).json();
+  $('#explorer').href=s.explorer; $('#f-addr').textContent=s.contract;
+  $('#o-id').textContent='#'+s.original.id;
+  $('#o-writers').innerHTML=s.writers.map(w=>`${w.name} · ${w.share} · <span class="mono">${w.addr.slice(0,10)}…</span> · <b class="ok">${w.balance} QOR</b> earned`).join('<br>');
+  $('#o-escrow').textContent=s.original.escrow+' QOR';
+  const copy=(s.copies||[]).slice(-1)[0];
+  if(copy){ $('#copycard').style.display='block'; $('#c-id').textContent='#'+copy.id;
+    const st=$('#c-state'); st.textContent=copy.frozen?'frozen':'live'; st.className='pill '+(copy.frozen?'frozen':'live');
+    $('#c-escrow').textContent=copy.escrow+' QOR';
+    $('#b1').disabled=!copy.frozen?false:false;
+    $('#b2').disabled=copy.frozen; $('#b3').disabled=copy.frozen;
+  }
+  return s;
+}
+async function act(name,btn){
+  const all=[...document.querySelectorAll('.step .btn')]; all.forEach(b=>b.disabled=true);
+  log('sending transaction… ('+name+')');
+  try{ const r=await (await fetch('/api/'+name,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:window.copyId})})).json();
+    if(r.id){ window.copyId=r.id; log('thief registered copy #'+r.id+' and signed it','ok'); $('#b2').disabled=false; }
+    else if(r.tx&&r.frozen!==undefined){ log('copy '+(r.frozen?'FROZEN — money returned to the real writers':'not frozen')+'  tx '+r.tx.slice(0,18)+'…', r.frozen?'ok':'no'); }
+    else if(r.tx){ log('licensed · 0.02 QOR now in escrow  tx '+r.tx.slice(0,18)+'…','ok'); $('#b3').disabled=false; }
+    else if(r.error){ log('error: '+r.error,'no'); }
+  }catch(e){ log('error: '+e.message,'no'); }
+  await load();
+  // re-enable the right next buttons
+  const s=await load(); const copy=(s.copies||[]).slice(-1)[0];
+  $('#b1').disabled=false; if(copy&&!copy.frozen){$('#b2').disabled=false;$('#b3').disabled=false;}
+}
+async function attack(name,btn){
+  btn.disabled=true; const id=name==='change-payee'?'#a-change':'#a-classical';
+  $(id).textContent='running live…';
+  try{ const r=await (await fetch('/api/attack/'+name,{method:'POST'})).json();
+    $(id).innerHTML = r.rejected ? `<span class="ok">✓ refused</span> — ${r.detail||('code '+r.code)}` : `<span class="no">⚠ accepted</span> ${r.detail||''}`;
+  }catch(e){ $(id).textContent='error: '+e.message; }
+  btn.disabled=false;
+}
+load();
+</script>
+</body>
+</html>
