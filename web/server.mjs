@@ -6,6 +6,7 @@ import path from "node:path";
 import { DirectSecp256k1HdWallet } from "@cosmjs/proto-signing";
 import { buildRegisterPqcKeyMsg, signProofOfPossession, pqcSign } from "@qorechain/sdk";
 import { makeWriter, ensureWindow, bankSend, authState, transport, pub, GAS, CHAIN_ID, REST, fp, fpCommit } from "./lib.mjs";
+import { aiDraft, aiAvailable } from "./ai.mjs";
 
 const DIR = "/root/credits/web";
 const CFG = path.join(DIR, "demo-config.json");
@@ -109,6 +110,8 @@ const routes = {
   "POST /api/challenge": (b) => challenge(b.id),
   "POST /api/attack/change-payee": () => attackChangePayee(),
   "POST /api/attack/classical-only": () => attackClassicalOnly(),
+  "GET /api/ai-status": () => ({ available: aiAvailable() }),
+  "POST /api/ai-draft": (b) => aiDraft(b.text || ""),
 };
 
 const server = http.createServer(async (req, res) => {

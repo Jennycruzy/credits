@@ -14,7 +14,16 @@
     <a class="cta" id="explorer" target="_blank" href="#">View contract on explorer ↗</a>
   </nav>
 
-  <section class="sec" style="border-top:0;padding-top:34px">
+  <section class="sec" style="border-top:0;padding-top:34px" id="ai">
+    <span class="tag">AI-assisted · the model drafts, writers sign</span>
+    <h2>From a messy agreement to a split sheet</h2>
+    <p class="muted">Co-writing deals live in chat logs and voice notes. The model drafts the split; the writers edit and sign it with their post-quantum keys. The model never signs and never moves money.</p>
+    <textarea id="ai-in" style="width:100%;min-height:92px;background:#0a0b0e;border:1px solid var(--line);border-radius:10px;color:var(--ink);font-family:var(--mono);font-size:13px;padding:12px">Ada wrote the topline and most of the lyrics, Blake produced the beat and did the mix. We agreed Ada gets 60 and Blake 40. Call it "Midnight Oil".</textarea>
+    <div class="row"><button class="btn" id="ai-btn" onclick="aiDraft(this)">Draft the split sheet with AI →</button></div>
+    <div class="card" id="ai-out" style="display:none;margin-top:16px"></div>
+  </section>
+
+  <section class="sec" id="hero">
     <span class="tag">Live on QoreChain Diana testnet</span>
     <h2>Catch a stolen copy, on-chain</h2>
     <p class="muted">Every button here sends a real transaction. The song "Midnight Oil" is already registered and signed by its two co-writers. Play the thief, then watch the contract send the money back.</p>
@@ -104,6 +113,20 @@ async function act(name,btn){
   // re-enable the right next buttons
   const s=await load(); const copy=(s.copies||[]).slice(-1)[0];
   $('#b1').disabled=false; if(copy&&!copy.frozen){$('#b2').disabled=false;$('#b3').disabled=false;}
+}
+async function aiDraft(btn){
+  const out=$('#ai-out'); out.style.display='block'; out.innerHTML='<span class="k">drafting…</span>';
+  btn.disabled=true;
+  try{
+    const st=await (await fetch('/api/ai-status')).json();
+    if(!st.available){ out.innerHTML='<span class="k">The AI drafter needs an API key set on the server. The split-sheet flow below works without it.</span>'; btn.disabled=false; return; }
+    const r=await (await fetch('/api/ai-draft',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:$('#ai-in').value})})).json();
+    if(r.error){ out.innerHTML='<span class="no">'+r.error+'</span>'; btn.disabled=false; return; }
+    const rows=(r.writers||[]).map(w=>`<tr><td style="color:var(--ink)">${w.name}</td><td>${w.role||''}</td><td class="mono" style="color:var(--ink)">${(w.shareBps/100).toFixed(0)}%</td></tr>`).join('');
+    out.innerHTML=`<div style="font-size:16px;font-weight:600;margin-bottom:8px">“${r.title||'Untitled'}”</div><table>${rows}</table>`+
+      `<div class="k" style="margin-top:10px">shares sum to ${(r.sumBps/100).toFixed(0)}% ${r.valid?'<span class="ok">✓ valid</span>':'<span class="no">✗ must be 100%</span>'} · drafted by ${r.model||'the model'}. Each writer now edits and signs this on-chain — the model cannot make it live.</div>`;
+  }catch(e){ out.innerHTML='<span class="no">error: '+e.message+'</span>'; }
+  btn.disabled=false;
 }
 async function attack(name,btn){
   btn.disabled=true; const id=name==='change-payee'?'#a-change':'#a-classical';
