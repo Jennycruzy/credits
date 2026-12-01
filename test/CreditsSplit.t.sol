@@ -269,6 +269,18 @@ contract CreditsSplitTest is Test {
         credits.requestPayeeChange(1, 0, makeAddr("x"), hex"dead");
     }
 
+    function test_ber_exact_values() public view {
+        uint32[] memory ff = new uint32[](8);
+        uint32[] memory zero = new uint32[](8);
+        for (uint256 i; i < 8; i++) ff[i] = 0xffffffff;
+        assertEq(credits.quoteBer(ff, zero, 0), 10000, "all bits differ");
+        uint32[] memory a = new uint32[](8);
+        uint32[] memory b = new uint32[](8);
+        for (uint256 i; i < 8; i++) { a[i] = 1000; b[i] = 1001; }
+        assertEq(credits.quoteBer(a, b, 0), 312, "one bit per word");
+        assertEq(credits.quoteBer(a, a, 0), 0, "identical");
+    }
+
     // helper used by test_license_rejects_frozen
     function _setupCopyAndFreeze() internal {
         uint32[] memory fp = _fp(7);

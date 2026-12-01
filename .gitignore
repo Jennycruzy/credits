@@ -7,3 +7,5 @@ node_modules/
 .env
 demo-config.json
 web/node_modules
+web/demo-config.json
+web/server.log

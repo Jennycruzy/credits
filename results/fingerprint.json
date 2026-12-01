@@ -1,0 +1,9 @@
+{
+  "note": "Measured on 24 real Creative Commons songs (archive.org netlabels). Chromaprint via ffmpeg; BER match threshold 0.30. Reproduce with scripts/fingerprint-bench (see README).",
+  "songs": 24,
+  "plain_caught": 96, "plain_total": 96,
+  "evasive_caught": 116, "evasive_total": 120,
+  "false_matches": 0, "false_pairs": 552,
+  "nearest_unrelated_ber": 0.393,
+  "baseline_caught": 0, "baseline_total": 216
+}

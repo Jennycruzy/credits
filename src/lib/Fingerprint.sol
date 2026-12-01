@@ -16,13 +16,16 @@ library Fingerprint {
         return keccak256(abi.encodePacked(frames));
     }
 
-    /// @notice Population count of a 32-bit word (SWAR).
+    /// @notice Population count of a 32-bit word (SWAR, multiply-free so the
+    ///         byte sums stay inside uint32 and the result is a true 0..32).
     function popcount32(uint32 x) internal pure returns (uint256) {
         unchecked {
             x = x - ((x >> 1) & 0x55555555);
             x = (x & 0x33333333) + ((x >> 2) & 0x33333333);
             x = (x + (x >> 4)) & 0x0f0f0f0f;
-            return (uint256(x) * 0x01010101) >> 24;
+            x = x + (x >> 8);
+            x = x + (x >> 16);
+            return x & 0x3f;
         }
     }
 
