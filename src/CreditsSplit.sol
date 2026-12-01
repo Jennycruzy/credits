@@ -363,4 +363,14 @@ contract CreditsSplit {
         emit PayeeChanged(songId, writerIndex, p.newPayee);
         delete pendingPayee[songId][writerIndex];
     }
+    /// @notice Public bit-error-rate (basis points) between two fingerprints at
+    ///         an alignment. Lets anyone — a UI, or an offline judge script —
+    ///         reproduce a match decision the contract would make.
+    function quoteBer(uint32[] calldata a, uint32[] calldata b, int256 offset)
+        external
+        pure
+        returns (uint256)
+    {
+        return a.berBps(b, offset);
+    }
 }
