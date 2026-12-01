@@ -1,0 +1,7 @@
+SPEC.md
+*.mnemonic
+*.hex
+out/
+cache/
+node_modules/
+.env
