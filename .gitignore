@@ -10,3 +10,4 @@ web/node_modules
 web/demo-config.json
 web/server.log
 web/ai.env
+web/public/credits-demo.mp4

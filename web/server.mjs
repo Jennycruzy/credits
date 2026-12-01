@@ -124,7 +124,7 @@ const server = http.createServer(async (req, res) => {
     let f = req.url === "/" ? "/index.html" : (req.url.split("?")[0]);
     if (f === "/app" || f === "/app/") f = "/app.html";
     const fp2 = path.join(DIR, "public", f);
-    if (fs.existsSync(fp2) && fs.statSync(fp2).isFile()) { const ext = path.extname(fp2); res.writeHead(200, { "content-type": ext === ".html" ? "text/html" : ext === ".js" ? "text/javascript" : ext === ".css" ? "text/css" : "text/plain" }); return res.end(fs.readFileSync(fp2)); }
+    if (fs.existsSync(fp2) && fs.statSync(fp2).isFile()) { const ext = path.extname(fp2); res.writeHead(200, { "content-type": ext === ".html" ? "text/html" : ext === ".js" ? "text/javascript" : ext === ".css" ? "text/css" : ext === ".mp4" ? "video/mp4" : "text/plain" }); return res.end(fs.readFileSync(fp2)); }
     return send(404, { error: "not found" });
   }
   let body = {}; if (req.method === "POST") { const chunks = []; for await (const c of req) chunks.push(c); try { body = JSON.parse(Buffer.concat(chunks).toString() || "{}"); } catch {} }
