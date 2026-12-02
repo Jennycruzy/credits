@@ -75,6 +75,24 @@ npm run fuzz             # 300 forged/malformed signatures vs pqcVerify, differe
 | Register an all-zero ("see-through") ML-KEM key | chain refuses, code 251 |
 | Differential fuzz, 300 cases | 0 accepted, 0 disagreements with the reference library |
 
+## How well the fingerprint works
+
+Measured on **150 Creative Commons tracks** from the Internet Archive's netlabels collection, with the contract's exact rule (bit-error-rate under 30% over at least 64 aligned frames). Reproduce it with `python3 study/catch_study.py` (about an hour on two cores); full results with every track and its licence in [`results/catch-study.json`](results/catch-study.json).
+
+| Copy | Caught |
+|---|---|
+| Re-encoded (AAC 96k) · trimmed 15 s · quieter + low-pass · pink noise — on the copy's own fingerprint, on-chain | **600 / 600** |
+| Sped up 3% · pitched up a semitone · tempo +5% — on the copy's own fingerprint | 13 / 450 |
+| The same pitch/speed/tempo copies after the challenger's correction search (20 settings) — bonded, recomputable | **441 / 450** |
+| An exact file-hash registry, for comparison | 0 / 600 |
+
+| Wrongly matched | |
+|---|---|
+| Different songs, every pair | **0 / 11,175** (closest: 36.56%) |
+| An unrelated song put through the whole correction search | **0 / 150** (closest: 33.50%) |
+
+The correction search brings an unrelated song closest to the line, which is why that tier is bonded and open to dispute rather than automatic.
+
 ## The contract
 
 [`src/CreditsSplit.sol`](src/CreditsSplit.sol) — registration (ids assigned by the contract), PQ-signed split sheets (raw or QoreX-framed), sample registration with PQ-signed clearances and automatic royalty routing, the licence desk and escrow, Tier-A and bonded Tier-B challenges, ML-DSA-authorised payout changes (72-hour notice, per-writer nonce), sealed-terms mailbox, public `quoteBer` and `previewSplit`. [`src/lib/Fingerprint.sol`](src/lib/Fingerprint.sol) — keccak commitment and on-chain bit-error-rate (multiply-free SWAR popcount, 64-frame minimum overlap).

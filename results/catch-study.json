@@ -1,0 +1,689 @@
+{
+ "note": "Contract rule: match when bit-error-rate < 30% over >= 64 aligned frames. Plain copies must match on their own fingerprint (Tier A, on-chain). Pitch/speed/tempo copies are caught when the challenger's correction search finds a version that matches (Tier B, bonded). Audio from the Internet Archive netlabels collection (Creative Commons), used for measurement only.",
+ "songs": 150,
+ "grid_settings": 20,
+ "seconds": 3158,
+ "tierA_plain_copies": {
+  "reencode_aac96": {
+   "caught": 150,
+   "of": 150,
+   "ber_median_pct": 1.43,
+   "ber_max_pct": 5.5
+  },
+  "trim_15s": {
+   "caught": 150,
+   "of": 150,
+   "ber_median_pct": 2.36,
+   "ber_max_pct": 4.0
+  },
+  "quiet_lowpass": {
+   "caught": 150,
+   "of": 150,
+   "ber_median_pct": 0.64,
+   "ber_max_pct": 3.8
+  },
+  "noise": {
+   "caught": 150,
+   "of": 150,
+   "ber_median_pct": 0.34,
+   "ber_max_pct": 13.32
+  }
+ },
+ "evasive_own_fingerprint": {
+  "speed_+3%": {
+   "caught": 5,
+   "of": 150,
+   "ber_median_pct": 39.7,
+   "ber_max_pct": 47.53
+  },
+  "pitch_+1_semitone": {
+   "caught": 2,
+   "of": 150,
+   "ber_median_pct": 38.84,
+   "ber_max_pct": 47.25
+  },
+  "tempo_+5%": {
+   "caught": 6,
+   "of": 150,
+   "ber_median_pct": 36.93,
+   "ber_max_pct": 42.08
+  }
+ },
+ "tierB_after_correction": {
+  "speed_+3%": {
+   "caught": 147,
+   "of": 150,
+   "ber_median_pct": 0.05,
+   "ber_max_pct": 39.85
+  },
+  "pitch_+1_semitone": {
+   "caught": 144,
+   "of": 150,
+   "ber_median_pct": 5.72,
+   "ber_max_pct": 39.82
+  },
+  "tempo_+5%": {
+   "caught": 150,
+   "of": 150,
+   "ber_median_pct": 7.81,
+   "ber_max_pct": 19.64
+  }
+ },
+ "false_matches_between_songs": {
+  "matched": 0,
+  "pairs": 11175,
+  "nearest_pct": 36.56,
+  "p1_pct": 43.45
+ },
+ "false_matches_via_correction_search": {
+  "matched": 0,
+  "pairs": 150,
+  "nearest_pct": 33.5
+ },
+ "exact_hash_baseline": {
+  "caught": 0,
+  "of": 600
+ },
+ "tracks": [
+  {
+   "identifier": "NS050",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  {
+   "identifier": "badpanda018",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "DWK123",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "2014-02-12Bigwords",
+   "license": "http://creativecommons.org/publicdomain/mark/1.0/"
+  },
+  {
+   "identifier": "freemusiccharts.songs2011",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/de/"
+  },
+  {
+   "identifier": "DWK031",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "Vkrsnl038MirandaShvangiradzeTalkToMeEp",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "MIXG032",
+   "license": "http://creativecommons.org/licenses/by-nc/3.0/"
+  },
+  {
+   "identifier": "csr049",
+   "license": "http://creativecommons.org/licenses/by-nc/2.0/"
+  },
+  {
+   "identifier": "freemusiccharts.songs2010",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/de/"
+  },
+  {
+   "identifier": "dystopiaq029",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "stqk011",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "kzz002",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/2.0/fr/"
+  },
+  {
+   "identifier": "badpanda049",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "badpanda074",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "HILIV003",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "mtk140",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.0/"
+  },
+  {
+   "identifier": "DWK149",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "badpanda089",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "ca015_va_cs",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "badpanda098",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "badpanda100",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "ca200_cjazz",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "foot149",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "badpanda105",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "nullbomb",
+   "license": "http://creativecommons.org/licenses/by/2.5/"
+  },
+  {
+   "identifier": "mia049",
+   "license": "http://creativecommons.org/licenses/by-nd-nc/1.0/"
+  },
+  {
+   "identifier": "badpanda051",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "pcr089EmilDavydov-Sketches",
+   "license": "http://creativecommons.org/licenses/by-nd/3.0/de/"
+  },
+  {
+   "identifier": "badpanda081",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "PoodleplayArkestra-TheoryOfColour",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "Vkrsnl037CandlegravityAMomentForMyself",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "badpanda009",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "DWK217",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "MIXG031",
+   "license": "http://creativecommons.org/licenses/by-nc/3.0/"
+  },
+  {
+   "identifier": "pn037",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "afm004_allmyfaults_neonoir",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/2.0/de/"
+  },
+  {
+   "identifier": "uhzcdr002",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.0/"
+  },
+  {
+   "identifier": "badpanda082",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "MIXG016",
+   "license": "http://creativecommons.org/licenses/by-nc/3.0/"
+  },
+  {
+   "identifier": "afm022_thetransisters_undercontrol",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/2.0/de/"
+  },
+  {
+   "identifier": "mtcomp003",
+   "license": "http://creativecommons.org/licenses/by-nd-nc/1.0/"
+  },
+  {
+   "identifier": "siro463SisterSoleil-HauntedEp",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "DWK301",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "csr001",
+   "license": "http://creativecommons.org/licenses/by-nc/1.0/"
+  },
+  {
+   "identifier": "mtk179",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.5/"
+  },
+  {
+   "identifier": "Lethargie.LP",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.0/de/"
+  },
+  {
+   "identifier": "foot090",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "ffs104",
+   "license": "http://creativecommons.org/licenses/by-nc/2.5/"
+  },
+  {
+   "identifier": "badpanda079",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "badpanda096",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "Hfr011-mizukisLastChance-tacticalAssault",
+   "license": "http://creativecommons.org/licenses/by-nd/2.0/uk/"
+  },
+  {
+   "identifier": "Hfr022-zakWhitefield-DormRoomEp",
+   "license": "http://creativecommons.org/licenses/by-nd/2.0/uk/"
+  },
+  {
+   "identifier": "Lav47",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "Bostaurus.Demo",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.0/de/"
+  },
+  {
+   "identifier": "DWK127",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "Malice.Demo2005",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.0/de/"
+  },
+  {
+   "identifier": "foot018",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/2.5/"
+  },
+  {
+   "identifier": "DWK037",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "MoxEarlyGanglions",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.0/uk/"
+  },
+  {
+   "identifier": "DWK315",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "TFR55-LechonesSangrientosAndVulgarDisease-VidaYonqui-LiveAtPaultoolMadrigueras",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "TAM033-Ronan_Dec",
+   "license": "http://creativecommons.org/licenses/by-sa/2.0/de/"
+  },
+  {
+   "identifier": "badpanda092",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "SRmp3_115",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "033-Muniagurria",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "kzz003",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/us/"
+  },
+  {
+   "identifier": "csr071",
+   "license": "http://creativecommons.org/licenses/by-nc/2.5/"
+  },
+  {
+   "identifier": "csr020",
+   "license": "http://creativecommons.org/licenses/by-nc/1.0/"
+  },
+  {
+   "identifier": "ca446_opa",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "BS450014",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "brnet14whyAreWeFighting",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/us/"
+  },
+  {
+   "identifier": "ca355_tc",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "badpanda093",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "ca270_pb",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "freemusiccharts.songs2008",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/de/"
+  },
+  {
+   "identifier": "headphonica.hpcd098",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "yesno-042",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "WkBw0034",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/de/"
+  },
+  {
+   "identifier": "od023",
+   "license": "http://creativecommons.org/licenses/by-nd-nc/1.0/"
+  },
+  {
+   "identifier": "BSOG0008",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "lbn015VariousArtists-laBelsFriends",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "diymAR08",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "afm020_noctiflora_0407",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/2.0/de/"
+  },
+  {
+   "identifier": "badpanda103",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "messiandread",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "NicolasFalcon-NicolasFalconaaahh011",
+   "license": "http://creativecommons.org/licenses/by/3.0/"
+  },
+  {
+   "identifier": "quiz050",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.5/ca/"
+  },
+  {
+   "identifier": "fbl008TheDwindlers-Dreams",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "SCL160",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  {
+   "identifier": "freemusiccharts.songs2009",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/de/"
+  },
+  {
+   "identifier": "DWK155",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "pm008",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "freemusiccharts.songs2012",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/de/"
+  },
+  {
+   "identifier": "AlbumInADayVol4",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "mtcomp001",
+   "license": "http://creativecommons.org/licenses/by-nd-nc/1.0/"
+  },
+  {
+   "identifier": "nsh100",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.5/"
+  },
+  {
+   "identifier": "DWK044",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "Mam168-Va-MineAllMineRecordsIv",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "csr041",
+   "license": "http://creativecommons.org/licenses/by-nc/2.0/"
+  },
+  {
+   "identifier": "starfrosch-mostwanted",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "badpanda055",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "diymAR06",
+   "license": "http://creativecommons.org/licenses/by-nc/3.0/us/"
+  },
+  {
+   "identifier": "pm001",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.5/"
+  },
+  {
+   "identifier": "SOSLP008",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.5/it/"
+  },
+  {
+   "identifier": "zero135a",
+   "license": "http://creativecommons.org/licenses/by-nd-nc/1.0/"
+  },
+  {
+   "identifier": "slc36.chuzausen-mr_default",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  {
+   "identifier": "lbn016Plusplus-gameOver",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "SCL129",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  {
+   "identifier": "badpanda060",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "kzz001",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/us/"
+  },
+  {
+   "identifier": "csr002",
+   "license": "http://creativecommons.org/licenses/by-nc/1.0/"
+  },
+  {
+   "identifier": "mz001_Mademoi_Selle",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "nws142",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "12rec.026",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/2.5/"
+  },
+  {
+   "identifier": "badpanda104",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "lbn007NickRivera-happySongIsAHappySong",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "diginet001",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.5/"
+  },
+  {
+   "identifier": "SRmp3_242",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "iatmp3001",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.0/"
+  },
+  {
+   "identifier": "Nwtwo0031-whatAView-lostNation",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "LPR009",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "ca300_ca",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "WM076",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "ca492_ai",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "BSCOMP0006",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "csr079",
+   "license": "http://creativecommons.org/licenses/by-nc/2.5/"
+  },
+  {
+   "identifier": "mmm016",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/2.0/"
+  },
+  {
+   "identifier": "mmm025",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.0/"
+  },
+  {
+   "identifier": "alonet_007",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "lbn017OldSplendifolia-utterlyHeartbreaking",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "rest025",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.5/"
+  },
+  {
+   "identifier": "csr004",
+   "license": "http://creativecommons.org/licenses/publicdomain/"
+  },
+  {
+   "identifier": "kpu072",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.0/"
+  },
+  {
+   "identifier": "badpanda071",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "mtcomp002",
+   "license": "http://creativecommons.org/licenses/by-nd-nc/1.0/"
+  },
+  {
+   "identifier": "csr044",
+   "license": "http://creativecommons.org/licenses/by-nc/2.0/"
+  },
+  {
+   "identifier": "csr008",
+   "license": "http://creativecommons.org/licenses/by-nc/1.0/"
+  },
+  {
+   "identifier": "wh055",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/us/"
+  },
+  {
+   "identifier": "CajamusicAconoces",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.0/cl/"
+  },
+  {
+   "identifier": "ThatCroonerfromNowhere_Cummingsoon_EP",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/3.0/"
+  },
+  {
+   "identifier": "NS019",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  {
+   "identifier": "LBN003_-_Elisa_Luu_-_The_time_of_waiting",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "1bit_013",
+   "license": "http://creativecommons.org/licenses/by-nc-sa/2.5/"
+  },
+  {
+   "identifier": "fsz038",
+   "license": "http://creativecommons.org/licenses/by-nc/2.5/"
+  },
+  {
+   "identifier": "obcomp001",
+   "license": "http://creativecommons.org/licenses/by-nd-nc/1.0/"
+  },
+  {
+   "identifier": "ca129_b",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "XD-NETC-003X",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/2.5/se/"
+  },
+  {
+   "identifier": "bass_rape_1",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/"
+  },
+  {
+   "identifier": "esnet7",
+   "license": "http://creativecommons.org/licenses/by-nc-nd/3.0/us/"
+  }
+ ]
+}

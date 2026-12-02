@@ -163,9 +163,13 @@ if shutil.which("fpcalc"):
 else:
     print("  [skip] fpcalc not installed (apt install libchromaprint-tools / brew install chromaprint)")
 
-print("\n(8) the wider catch study (recorded, results/fingerprint.json):")
-r = json.load(open(os.path.join(HERE, "results", "fingerprint.json")))
-print(f"  plain copies {r['plain_caught']}/{r['plain_total']} · pitch/speed copies {r['evasive_caught']}/{r['evasive_total']} · false matches {r['false_matches']}/{r['false_pairs']} · exact-hash baseline {r['baseline_caught']}/{r['baseline_total']}")
+print("\n(8) the 150-track catch study (recorded — rerun with study/catch_study.py):")
+r = json.load(open(os.path.join(HERE, "results", "catch-study.json")))
+tot = lambda k: (sum(v["caught"] for v in r[k].values()), sum(v["of"] for v in r[k].values()))
+a, b, c = tot("tierA_plain_copies"), tot("evasive_own_fingerprint"), tot("tierB_after_correction")
+f1, f2 = r["false_matches_between_songs"], r["false_matches_via_correction_search"]
+print(f"  plain copies {a[0]}/{a[1]} · pitch/speed/tempo on own fingerprint {b[0]}/{b[1]} · after correction {c[0]}/{c[1]}")
+print(f"  false matches {f1['matched']}/{f1['pairs']} pairs · via correction search {f2['matched']}/{f2['pairs']} · exact-hash baseline {r['exact_hash_baseline']['caught']}/{r['exact_hash_baseline']['of']}")
 
 print(f"\n{'ALL CHECKS PASSED' if PASS else 'SOME CHECKS FAILED'}  ({time.time() - t0:.1f}s)")
 sys.exit(0 if PASS else 1)
