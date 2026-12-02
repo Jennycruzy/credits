@@ -18,7 +18,7 @@ Co-writers sign who owns a song with post-quantum keys. When someone uploads a c
 
 A song's ownership record has to hold for a very long time. In the US, the UK and the EU, copyright lasts for the writer's life plus 70 years, so a split sheet signed today decides who gets paid for a century. Today those records are signed, if at all, with classical keys: one leaked key, or one future quantum computer, and an "earlier" claim can be forged after the fact. The money is already being taken without any of that:
 
-- **$20.8M to $23M** in YouTube royalties: what the U.S. Department of Justice says the MediaMuv scheme took by falsely claiming about **50,000 songs** it did not own. The real writers had to prove, song by song, that the music was theirs.
+- **$20.8M to $23M** in YouTube royalties: what the U.S. Department of Justice says the MediaMuv scheme in Arizona took from 2017 to 2021 by falsely claiming about **50,000 songs** it did not own. The real writers had to prove, song by song, that the music was theirs.
 - **About $328M** in royalties that The Mechanical Licensing Collective could not match to a song: money owed to writers who cannot prove the match.
 - **Split disputes freeze income.** While co-writers disagree about shares, publishers and collection societies hold the royalties back until the dispute is settled.
 
