@@ -19,6 +19,7 @@ The full timestamped run of 2 Dec 2026, 14:29:54 to 14:34:15 UTC, every transact
 ## Post-quantum signatures
 
 - **Real QoreX wallet** (Chrome extension 0.4.6, not one of our accounts) co-signs song #22 with a native `MsgCrossVMCall`; the chain reports `pqc_hybrid_verify: verified` and `crossvm_response: executed`: [tx A7468196…C86E](https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/A7468196A65357288DE030AA1FD8BA40152C331CB6C6992E0E7010D1FFF2C86E). `judge.py` section 10.
+- **A second real QoreX wallet** co-signs song #23 the same way: [tx C87FD0FA…86BF](https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/C87FD0FA3F2BA7A20F1F344FBB1F58A123FDCC1DAF5C1FA057FD58C600BC86BF), `pqc_hybrid_verify: verified`, `crossvm_response: executed`.
 - **`pqcKeyStatus` precompile** (0x…0a02) called directly by the writer Blake's post-quantum account: [tx](). `judge.py` section 11.
 - **`pqcVerify` precompile** (0x…0a01) called directly by Blake with his own ML-DSA-87 signature: [tx](). `judge.py` section 11.
 - **Forgeries refused:** `pqcVerify` accepts the genuine signature and rejects every forgery (8 in `judge.py` section 5, 24 in the live run, 785 in the differential fuzz [`web/fuzz-precompile.mjs`](../web/fuzz-precompile.mjs)).

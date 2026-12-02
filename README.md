@@ -107,7 +107,9 @@ On 2026-12-02 at 21:50 UTC a fresh QoreX wallet (Chrome extension 0.4.6), create
 | 21:49:53 | Ada registers song #22, the wallet 50%, Ada 50%, and signs her half | the page finds the wallet's registered key on-chain (2,592 bytes) |
 | 21:50:24 | The wallet signs the split sheet in QoreX, then approves a “Cross-VM call” that sends the signature to the contract itself | [tx](https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/A7468196A65357288DE030AA1FD8BA40152C331CB6C6992E0E7010D1FFF2C86E) · hybrid signature verified · song #22 **live** |
 
-`judge.py` section 10 finds this transaction on its own and checks it against the contract.
+A second fresh QoreX wallet did the same at 23:47:54 UTC: it registered its ML-DSA-87 key with its first send, then co-signed song #23 with a native cross-VM call ([tx](https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/C87FD0FA3F2BA7A20F1F344FBB1F58A123FDCC1DAF5C1FA057FD58C600BC86BF) · `pqc_hybrid_verify: verified` · `crossvm_response: executed` · song #23 **live**).
+
+`judge.py` section 10 finds the latest such transaction on its own and checks it against the contract.
 
 ### The PQC precompiles, called directly
 

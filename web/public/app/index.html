@@ -420,7 +420,7 @@ async function walletSend(prep) {
   if (res && res.code) throw new Error("the chain refused it: " + (res.rawLog || res.log || res.code));
   return res?.txHash || res?.transactionHash || res?.hash || "";
 }
-const nlink = (h) => h ? link("https://testnet.qorescan.com/tx/" + h) : "";
+const nlink = (h) => h ? link("https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/" + h) : "";
 const sleepMs = (ms) => new Promise(r => setTimeout(r, ms));
 function relayOffer(el, label, fn) {
   const b = document.createElement("button"); b.className = "btn sm ghost"; b.style.marginLeft = "8px"; b.textContent = label;
