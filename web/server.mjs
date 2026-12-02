@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { Registry } from "@cosmjs/proto-signing";
 import { pqcSign, bech32ToHex, generatePqcKeypair, EthNativeSigner, KEM_ALGORITHM_ML_KEM_1024, qorechainRegistryTypes } from "@qorechain/sdk";
 import { ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
-import { decodeEventLog, parseEther, toHex } from "viem";
+import { decodeEventLog, parseEther, toHex, encodeFunctionData } from "viem";
 import { makeWriter, ensureWindow, windowOf, nativeTx, transport, authState, pub, GAS, CHAIN_ID, REST, getJson, serial, fingerprintFile, bestOffset, fpCommit } from "./lib.mjs";
 import { aiDraft, aiAvailable } from "./ai.mjs";
 import { makeAttacks } from "./attacks.mjs";
@@ -251,6 +251,54 @@ async function ownSign({ id, signature }) {
     return { ok: true, live: songView(await read("songs", [BigInt(id)])).live, tx: explorerTx(r.transactionHash) };
   });
 }
+// ------------------------------------------------------------------ your own wallet sends it
+// A QoreX wallet can sign and broadcast a native MsgCrossVMCall into the EVM:
+// the call reaches CREDITS with msg.sender = the user's own EVM address, signed
+// by the user's hybrid ML-DSA-87 + classical key, with no EVM window and no
+// relayer. The server only builds the message bytes (and simulates the call as
+// the user first); the wallet shows it, signs it and sends it.
+const XVM_TYPE = "/qorechain.crossvm.v1.MsgCrossVMCall";
+const XVM_ENC = qorechainRegistryTypes.find(x => x[0] === XVM_TYPE)[1];
+const checkAddr = (a) => { if (!/^qor1[02-9ac-hj-np-z]{38}$/.test(String(a))) throw new Error("expected a qor1… address"); return bech32ToHex(a); };
+const toSig = (s) => { let sig = String(s || "").trim(); sig = /^(0x)?[0-9a-fA-F]+$/.test(sig) ? "0x" + sig.replace(/^0x/, "") : hexOf(Buffer.from(sig, "base64")); if ((sig.length - 2) / 2 !== 4627) throw new Error("expected a 4627-byte ML-DSA-87 signature"); return sig; };
+async function walletMsg(address, fn, args) {
+  const evm = checkAddr(address);
+  try { await pub.simulateContract({ address: ADDR, abi: ABI, functionName: fn, args, account: evm }); }
+  catch (e) { return { ok: false, reason: "the contract would refuse it: " + rawLog(e).slice(0, 140) }; }
+  const payload = bytesOf(encodeFunctionData({ abi: ABI, functionName: fn, args }));
+  const value = XVM_ENC.encode(XVM_ENC.fromPartial({ sender: address, sourceVm: "cosmwasm", targetVm: "evm", targetContract: ADDR, payload, funds: [] })).finish();
+  return { ok: true, typeUrl: XVM_TYPE, value: [...value], call: `${fn}(…) on ${ADDR}`, from: evm };
+}
+async function walletPrepare({ address, action, id, signature, audioHash, frames }) {
+  const evm = checkAddr(address);
+  if (action === "register") {
+    if (!/^0x[0-9a-f]{64}$/i.test(String(audioHash))) throw new Error("audioHash");
+    if (!Array.isArray(frames) || frames.length < 64 || frames.length > 2048 || !frames.every(x => Number.isInteger(x) && x >= 0 && x <= 0xffffffff)) throw new Error("fingerprint must be 64–2048 frames");
+    const st = await pqcStatus(evm);
+    if (!st[0] || !st[3] || st[1] !== 1) return { ok: false, reason: "This QoreX account has no registered, possession-proven ML-DSA-87 key on testnet yet. In QoreX, switch to testnet and register your post-quantum key, then try again." };
+    return walletMsg(address, "register", [audioHash, fpCommit(frames), [evm], [10000]]);
+  }
+  if (action === "sign") return walletMsg(address, "sign", [BigInt(id), 0n, toSig(signature), true]);
+  if (action === "withdraw") return walletMsg(address, "withdraw", []);
+  throw new Error("unknown action");
+}
+// After the wallet registered a song: find it on-chain and list its fingerprint.
+async function walletRegistered({ address, title, audioHash, frames }) {
+  const evm = checkAddr(address); const fc = fpCommit(frames);
+  const n = Number(await read("songCount"));
+  for (let id = n; id > Math.max(0, n - 30); id--) {
+    const s = await read("songs", [BigInt(id)]);
+    if (s[0].toLowerCase() !== String(audioHash).toLowerCase() || s[1] !== fc) continue;
+    const w = await read("writerOf", [BigInt(id), 0n]);
+    if (w[0].toLowerCase() !== evm.toLowerCase()) continue;
+    reg.songs[id] = { title: clean(title) || "Untitled", address, evm, frames }; saveReg();
+    return { ok: true, id, evmAddress: evm, signBytes: await read("splitSignBytes", [BigInt(id)]) };
+  }
+  return { ok: false, reason: "not on-chain yet" };
+}
+async function songStatus({ id }) { const s = songView(await read("songs", [BigInt(id)])); return { ok: true, ...s }; }
+async function walletBalance({ address }) { const evm = checkAddr(address); return { ok: true, balance: eth(await read("balance", [evm])), wallet: eth(await pub.getBalance({ address: evm })) }; }
+
 async function licenseSong({ id }) {
   const s = songView(await read("songs", [BigInt(id)]));
   if (!s.live || s.frozen) throw new Error("not licensable");
@@ -361,6 +409,10 @@ const routes = {
   "GET /api/registry": () => registry(),
   "POST /api/quote": (b) => quote(b),
   "POST /api/own/register": (b) => ownRegister(b),
+  "POST /api/wallet/prepare": (b) => walletPrepare(b),
+  "POST /api/wallet/registered": (b) => walletRegistered(b),
+  "POST /api/wallet/balance": (b) => walletBalance(b),
+  "POST /api/song/status": (b) => songStatus(b),
   "POST /api/own/sign": (b) => ownSign(b),
   "POST /api/license-song": (b) => licenseSong(b),
   "POST /api/sample/register": () => sampleRegister(),
