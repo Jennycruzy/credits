@@ -94,7 +94,7 @@ On 2026-12-02 from 14:29:54 to 14:34:15 UTC, [`web/live-run.mjs`](web/live-run.m
 ## What it does
 
 1. **Find the owner of any song.** Drop an audio file on the page. Your browser fingerprints it with Chromaprint compiled to WebAssembly (the same engine as `fpcalc`, bit-identical on the demo audio), so the file never leaves your device. It is compared with every registered song by the contract's own rule; the page shows the owner, the writers' shares and the contract's own verdict (`quoteBer`), and checks in your browser that the registered fingerprint is the one committed on-chain. One click licenses the song to its writers. If nobody owns it, **register it as yours** and sign with your QoreX wallet.
-2. **Sign who owns it.** Co-writers sign the split sheet (audio hash, fingerprint commitment, each share and payout address) with their ML-DSA-87 keys. The contract reads each writer's registered key with `pqcKeyStatus` (`0x…0A02`) and checks the signature with `pqcVerify` (`0x…0A01`). The song is live only when every writer has signed. Anyone may relay a signature, so a writer signs straight from QoreX and pays no gas.
+2. **Sign who owns it.** Co-writers sign the split sheet (audio hash, fingerprint commitment, each share and payout address) with their ML-DSA-87 keys. The contract reads each writer's registered key with `pqcKeyStatus` (`0x…0A02`) and checks the signature with `pqcVerify` (`0x…0A01`). The song is live only when every writer has signed. A writer signs in QoreX, and their own wallet sends the transaction: a native `MsgCrossVMCall` into the EVM that QoreX shows as a "Cross-VM call". It is signed with the wallet's hybrid ML-DSA-87 key, and the contract sees the writer's own address as the sender. Signatures can also be relayed, since only the writer's key can make one.
 3. **License it.** A payment splits to the writers in the same transaction. A brand-new registration's income waits in escrow for 72 hours.
 4. **Catch the copies.**
    - **A re-upload: trustless, one transaction.** The copy's own fingerprint still matches. The contract compares the two fingerprints itself (bit-error-rate under 30% over at least 64 aligned frames, ~8 s), freezes the copy and sends its escrow to the real writers.
@@ -116,6 +116,7 @@ The demo audio is original music composed for this project ([`audio/compose.py`]
 | Hybrid ML-DSA-87 transactions + PQC key registration with proof of possession | `@qorechain/sdk` `EthNativeSigner`, `buildRegisterPqcKeyMsg` |
 | ML-KEM-1024 (`MsgRegisterKEMKey`) | sealed deal terms, sealed client-side |
 | QoreX wallet (`signArbitrary`, `qorechain-msg-v1` framing) | writers sign from their own wallet: `walletSignBytes` |
+| QoreX `signAndBroadcast` + native `MsgCrossVMCall` (native to EVM) | your own wallet registers your song, sends your signature and withdraws your royalties; the contract sees your address as `msg.sender`, with no EVM window and no relayer: `web/server.mjs walletPrepare` |
 | Cross-VM bridge precompile `0x0901` (`executeCrossVMCall`, EVM to CosmWasm) | a receipt for every caught copy, written into a CosmWasm contract on `bridge_allowed_targets`: `web/server.mjs crossVmReceipt`, checked by `judge.py` (9) |
 | QoreChain AI contract auditor (QCAI) | three reports in [`docs/audit/`](docs/audit/), including one on the QoreChain setting |
 
@@ -191,7 +192,7 @@ node live-run.mjs                                                       # the en
 - **Two tiers, on purpose.** Matching a re-upload is pure arithmetic, so the contract does it alone. Undoing a pitch change needs the audio, so that claim is bonded and anyone can recompute it before it executes; a disputed claim goes to a named arbiter account (Ada's on the demo deployment), and the loser's bond goes to the winner.
 - **First to file.** The earliest dated, post-quantum-signed sheet for a recording stands; a thief who files first is answered with off-chain evidence, and the signatures and fingerprints keep that dispute short.
 - **Short windows on the demo deployment** so a visitor can watch a bonded challenge close; production values are 72 h escrow and 24 h dispute.
-- **One page, every role.** The demo writers' keys are held by the demo server so a visitor can play every part; your own songs are signed with your own QoreX wallet, and sealed letters are sealed in your browser.
+- **One page, every role.** The demo writers' keys are held by the demo server so a visitor can play every part; your own songs are signed and sent by your own QoreX wallet, and sealed letters are sealed in your browser.
 - **Fingerprints off-chain, commitments on-chain.** Full fingerprints are published by the demo server's registry; the page re-checks each one against its on-chain keccak commitment before trusting it.
 
 ## Sources
