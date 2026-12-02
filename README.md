@@ -62,8 +62,8 @@ It re-derives every claim from the live contract over plain JSON-RPC: the on-cha
 | False matches between different songs | **0 / 11,175** |
 | Forged ML-DSA-87 signatures accepted by the chain (differential fuzz) | **0 / 300** |
 | Live attacks the chain or contract refused | **7 / 7** |
-| Contract tests (incl. a 256-run fuzz) | **43 / 43** |
-| QoreChain AI audits (QCAI), draft and final | every finding covered by a test — [`docs/AUDIT.md`](docs/AUDIT.md) |
+| Contract tests (incl. a 256-run fuzz) | **46 / 46** |
+| QoreChain AI audits (QCAI): draft, final, and final with the QoreChain setting (quantum readiness **HYBRID**) | every finding covered by a test — [`docs/AUDIT.md`](docs/AUDIT.md) |
 
 ## What it does
 
@@ -132,7 +132,7 @@ Measured on **150 Creative Commons tracks** from the Internet Archive's netlabel
 [`src/CreditsSplit.sol`](src/CreditsSplit.sol) — registration (ids assigned by the contract), PQ-signed split sheets (raw or QoreX-framed), sample registration with PQ-signed clearances and automatic royalty routing, the licence desk and escrow, Tier-A and bonded Tier-B challenges, ML-DSA-authorised payout changes (72-hour notice, per-writer nonce), sealed-terms mailbox, public `quoteBer` and `previewSplit`. [`src/lib/Fingerprint.sol`](src/lib/Fingerprint.sol) — keccak commitment and on-chain bit-error-rate (multiply-free SWAR popcount, 64-frame minimum overlap). Audited with QoreChain's AI contract auditor — [`docs/AUDIT.md`](docs/AUDIT.md).
 
 ```bash
-forge test               # 43 tests, incl. a 256-run fuzz
+forge test               # 46 tests, incl. a 256-run fuzz
 ```
 
 ## Testnet addresses (QoreChain Diana)

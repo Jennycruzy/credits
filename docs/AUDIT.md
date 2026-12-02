@@ -1,15 +1,16 @@
 # Security audit
 
-CREDITS is audited with QoreChain's **Contract Auditor (QCAI)**: audit the draft, cover every finding with a test, then audit the final contract and keep both reports.
+CREDITS is audited with QoreChain's **Contract Auditor (QCAI)**: audit the draft, cover every finding with a test, then audit the final contract — on the default setting and on the QoreChain setting — and keep every report.
 
 | Stage | Contract | Report | Score |
 |---|---|---|---|
 | Draft | `src/CreditsSplit.sol` at commit `2d00b93` | [`audit/01-draft.pdf`](audit/01-draft.pdf) | 72 / 100, 6 findings |
 | Final | `src/CreditsSplit.sol` as deployed (with sample royalties) | [`audit/02-final.pdf`](audit/02-final.pdf) | 72 / 100, 5 findings |
+| Final, QoreChain setting | the same deployed contract, audited with the auditor's **QoreChain (CosmWasm + PQC)** setting | [`audit/03-final-qorechain.pdf`](audit/03-final-qorechain.pdf) | 72 / 100, 5 findings, **Quantum readiness: HYBRID** |
 
 The final contract is deployed at `0x434f8699d537ee58e0ceccbca678faffd2c485ed`.
 
-Run the tests: `forge test` (43 tests, including a 256-run fuzz).
+Run the tests: `forge test` (46 tests, including a 256-run fuzz).
 
 ## Draft findings and what we did
 
@@ -49,5 +50,17 @@ The final audit ran on the deployed contract, including the sample-royalty funct
 | 4 | Unbounded loop in `_maybeLive()` | Low | `_maybeLive()` has no loop: it compares the signed and cleared counters with the writer counts. Writers per song are capped at 16. | `test_audit_writer_count_capped` |
 | 5 | Front-running in the challenge functions | Info | A challenge pays the challenger nothing: a caught copy's money goes only to the original's writers, and a Tier-B bond is only returned. | `test_audit_frontrun_challenge_pays_only_real_writers` |
 
-Both reports are kept unedited in [`audit/`](audit/).
+## Final audit with the QoreChain setting
+
+The draft and final audits ran with the auditor's chain left on auto-detect, which treats Solidity as Ethereum and does not score quantum readiness. We ran the same final contract again with the **QoreChain** setting. It rated the contract **HYBRID**: post-quantum authentication (ML-DSA-87 through QoreChain's precompiles) and post-quantum sealing (ML-KEM-1024), on a chain whose ordinary transactions also carry classical keys. Its five findings, checked against the code:
+
+| # | Finding (QCAI) | Severity | What the code does | Test |
+|---|---|---|---|---|
+| 1 | ML-DSA-87 key algorithm check | High | `_requirePqAuth` accepts only algorithm id 1 (ML-DSA-87) and refuses every other id, even for a registered, possession-proven key. That strictness is intended. | `test_audit_qc_rejects_any_other_key_algorithm` (new) |
+| 2 | Reentrancy / failed send in `withdraw()` | Medium | A failed send hits `require(ok)`, which reverts the whole transaction, so the zeroed balance is restored. | `test_audit_failed_send_keeps_balance` |
+| 3 | ML-KEM-1024 ciphertext not validated | Medium | The contract enforces the exact ML-KEM-1024 ciphertext size (1568 bytes) and bounds the sealed box. Deeper checks need the writer's secret key, so they happen where the writer opens it, in the browser; ML-KEM's implicit rejection means a malformed ciphertext just fails to open. | `test_sealed_terms_checks_shape` |
+| 4 | Input validation in the challenge functions | Low | Fingerprints over 2048 frames are refused, both fingerprints must match their on-chain commitments, and any offset with under 64 overlapping frames is never a match. | `test_audit_qc_fingerprint_bounds` (new), `test_tiny_overlap_cannot_fake_a_match` |
+| 5 | Missing events on `applyPayeeChange` and `clearSample` | Info | Both emit events: `PayeeChanged` and `SampleCleared`. | `test_audit_qc_payee_change_and_clearance_emit_events` (new) |
+
+All three reports are kept unedited in [`audit/`](audit/).
 

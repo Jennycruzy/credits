@@ -612,6 +612,43 @@ contract CreditsSplitTest is Test {
         copy = _registerAndSign(fp);
         credits.challengeDirect(copy, orig, 0, fp, fp);
     }
+
+    // ---- QCAI audit with the QoreChain setting ----
+
+    function test_audit_qc_rejects_any_other_key_algorithm() public {
+        // only ML-DSA-87 (id 1) is accepted, even if a key is registered and proven
+        uint256 id = _register(_fp(1));
+        vm.mockCall(STATUS, abi.encodeWithSelector(IQorePQC.pqcKeyStatus.selector), abi.encode(true, uint8(2), PUB, true));
+        vm.expectRevert("no PQ key");
+        credits.sign(id, 0, hex"1111", false);
+    }
+
+    function test_audit_qc_payee_change_and_clearance_emit_events() public {
+        uint256 id = _registerAndSign(_fp(1));
+        address newPayee = makeAddr("newAlice");
+        credits.requestPayeeChange(id, 0, newPayee, hex"dead", false);
+        vm.warp(block.timestamp + 73 hours);
+        vm.expectEmit(true, true, false, true, address(credits));
+        emit CreditsSplit.PayeeChanged(id, 0, newPayee);
+        credits.applyPayeeChange(id, 0);
+
+        uint256 child = _registerSampleOf(id, 1500);
+        (address w,,) = credits.writerOf(id, 1);
+        vm.expectEmit(true, true, false, true, address(credits));
+        emit CreditsSplit.SampleCleared(child, 1, w);
+        credits.clearSample(child, 1, hex"bb", false);
+    }
+
+    function test_audit_qc_fingerprint_bounds() public {
+        // over-long fingerprints are refused; any offset with too little overlap is never a match
+        uint32[] memory big = new uint32[](2049);
+        vm.expectRevert("fp: too long");
+        credits.quoteBer(big, _fp(1), 0);
+        assertEq(credits.quoteBer(_fp(1), _fp(1), 64), 10000, "no overlap");
+        assertEq(credits.quoteBer(_fp(1), _fp(1), -64), 10000, "no overlap");
+        assertEq(credits.quoteBer(_fp(1), _fp(1), type(int256).max / 2), 10000, "huge offset");
+        assertEq(credits.quoteBer(_fp(1), _fp(1), 0), 0, "identical");
+    }
 }
 
 contract ReentrantPayee {
@@ -629,4 +666,5 @@ contract RejectingPayee {
     constructor(CreditsSplit _c) { c = _c; }
     function pull() external { c.withdraw(); }
     receive() external payable { revert("no"); }
+
 }
