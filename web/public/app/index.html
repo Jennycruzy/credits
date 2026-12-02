@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CREDITS · Live demo</title>
+<title>CREDITS · Live app</title>
 <meta name="description" content="Catch a stolen song copy by its sound and send its money back to the real writers, live on QoreChain Diana testnet.">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
@@ -29,7 +29,7 @@
         <li><a href="#attack">Try to break it.</a> Press <b>Run all seven</b>. Every attack on the post-quantum keys is refused by the chain or the contract.</li>
         <li><a href="#cowrite">With QoreX (optional).</a> Under <b>Co-write</b> press <b>Connect</b>, <b>Start</b>, <b>Sign</b>. Your own wallet signs and sends the transaction.</li>
       </ol>
-      <p style="margin-top:12px;font-size:14px">Ada, Blake and the thief are demo accounts whose keys this page's server holds, so you can play every role; your own songs are signed and sent by your own QoreX wallet. Every step links to its transaction. To check everything offline: <span class="mono">python3 judge.py</span> from the <a href="https://github.com/Jennycruzy/credits" target="_blank" rel="noopener">repo</a>.</p>
+      <p style="margin-top:12px;font-size:14px">Ada, Blake and the thief are example accounts whose keys this page's server holds, so you can play every role; your own songs are signed and sent by your own QoreX wallet. Every step links to its transaction. To check everything offline: <span class="mono">python3 judge.py</span> from the <a href="https://github.com/Jennycruzy/credits" target="_blank" rel="noopener">repo</a>.</p>
     </div>
   </section>
 
@@ -302,7 +302,7 @@ $("#cw-sign").addEventListener("click", async () => {
     walletBalanceRow(cw.address, $("#cw-bal"));
   } catch (e) {
     out.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; $("#cw-sign").disabled = false;
-    if (cw.pq) relayOffer(out, "Let the demo server send my signature", async () => {
+    if (cw.pq) relayOffer(out, "Let the CREDITS server send my signature", async () => {
       const r = await api("cowrite/sign", { id: cw.id, signature: cw.pq });
       out.innerHTML = r.ok ? `<span class="ok">✓ Verified on-chain with your registered key (relayed): song #${cw.id} is ${r.live ? "LIVE" : "signed"}.</span>` + link(r.tx) : '<span class="no">' + esc(r.error || r.reason) + "</span>";
     });
@@ -336,7 +336,7 @@ $("#seal-btn").addEventListener("click", async () => {
 $("#open-btn").addEventListener("click", async () => {
   const out = $("#seal-out");
   const r = await api("open", { hash: sealedHash });
-  out.innerHTML += r.error ? '<div class="no">' + esc(r.error) + "</div>" : `<div style="margin-top:12px"><span class="k">Opened with ${esc(r.writer)}'s ML-KEM secret key (a writer's secret key stays on their own device; the demo writers' keys are held by this page's server so you can play every role):</span><div class="opened">${esc(r.text)}</div></div>`;
+  out.innerHTML += r.error ? '<div class="no">' + esc(r.error) + "</div>" : `<div style="margin-top:12px"><span class="k">Opened with ${esc(r.writer)}'s ML-KEM secret key (a writer's secret key stays on their own device; the example writers' keys are held by this page's server so you can play every role):</span><div class="opened">${esc(r.text)}</div></div>`;
 });
 
 // ---- attacks
@@ -387,7 +387,7 @@ async function check(ab, name) {
         <table style="margin-top:14px"><tr><td>bit errors vs the registered fingerprint</td><td class="mono" style="color:var(--ink);text-align:right">${(best.bps / 100).toFixed(2)}% at offset ${best.offset}</td></tr>
         <tr><td>the contract's own verdict (quoteBer, live eth_call)</td><td class="${q.match ? "y" : "no"}" style="text-align:right">${q.error ? esc(q.error) : q.bps + " bps · " + (q.match ? "MATCH" : "no match")}</td></tr>
         <tr><td>registered fingerprint == on-chain fpCommit (keccak, checked in your browser)</td><td class="${commitOk ? "y" : "no"}" style="text-align:right">${commitOk ? "✓ equal" : "✗ differs"}</td></tr></table>
-        <div class="row" style="margin-top:14px;align-items:center"><button class="btn" id="ck-lic">License it: 0.01 QOR to its writers</button><span class="k">paid from the demo's listener account; the split happens on-chain</span></div><div class="k" id="ck-lic-out" style="margin-top:10px"></div>`;
+        <div class="row" style="margin-top:14px;align-items:center"><button class="btn" id="ck-lic">License it: 0.01 QOR to its writers</button><span class="k">paid from the page's listener account; the split happens on-chain</span></div><div class="k" id="ck-lic-out" style="margin-top:10px"></div>`;
       $("#ck-lic").onclick = async (e) => { e.target.disabled = true; $("#ck-lic-out").textContent = "paying…"; const r = await api("license-song", { id: s.id }); $("#ck-lic-out").innerHTML = r.error ? `<span class="no">${esc(r.error)}</span>` : `<span class="ok">✓ paid ${r.paid} QOR, ${s.liveAt && Date.now() / 1000 - s.liveAt < 72 * 3600 ? "held in escrow for this registration's first 72 hours, then split to the writers" : "split to the writers"}.</span>` + link(r.tx); };
     } else {
       const near = best ? ` Closest: “${esc(best.song.title)}” at ${(best.bps / 100).toFixed(1)}%. Under 30% means the same recording.` : "";
@@ -437,10 +437,10 @@ async function walletBalanceRow(address, el) {
   };
 }
 async function relayRegister() {
-  const msg = $("#own-msg"); msg.textContent = "the demo server is registering it for you…";
+  const msg = $("#own-msg"); msg.textContent = "the CREDITS server is registering it for you…";
   const r = await api("own/register", { address: own.address, title: $("#own-title").value, audioHash: lastFile.audioHash, frames: lastFile.frames });
   if (r.error || !r.ok) { msg.innerHTML = '<span class="no">' + esc(r.error || r.reason) + "</span>"; $("#own-reg").disabled = false; return; }
-  own = { ...own, ...r, relayed: true }; msg.innerHTML = `Registered as song #${r.id} (relayed by the demo server): you 100% (<span class="mono">${r.evmAddress.slice(0, 10)}…</span>).` + link(r.tx); $("#own-sign").disabled = false;
+  own = { ...own, ...r, relayed: true }; msg.innerHTML = `Registered as song #${r.id} (relayed by the CREDITS server): you 100% (<span class="mono">${r.evmAddress.slice(0, 10)}…</span>).` + link(r.tx); $("#own-sign").disabled = false;
 }
 $("#own-reg").addEventListener("click", async () => {
   const msg = $("#own-msg"); $("#own-reg").disabled = true; msg.textContent = "checking your key on-chain and preparing the registration…";
@@ -455,7 +455,7 @@ $("#own-reg").addEventListener("click", async () => {
     own = { ...own, ...r }; msg.innerHTML = `<span class="ok">✓ Registered by your own wallet as song #${r.id}</span>: you 100% (<span class="mono">${r.evmAddress.slice(0, 10)}…</span>). File hash and fingerprint commitment are on-chain.` + nlink(h); $("#own-sign").disabled = false;
   } catch (e) {
     msg.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; $("#own-reg").disabled = false;
-    if (!/no registered|refuse it/i.test(String(e.message))) relayOffer(msg, "Let the demo server send it", relayRegister);
+    if (!/no registered|refuse it/i.test(String(e.message))) relayOffer(msg, "Let the CREDITS server send it", relayRegister);
   }
 });
 $("#own-sign").addEventListener("click", async () => {
@@ -473,7 +473,7 @@ $("#own-sign").addEventListener("click", async () => {
     walletBalanceRow(own.address, $("#own-bal"));
   } catch (e) {
     msg.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; $("#own-sign").disabled = false;
-    if (own.pq) relayOffer(msg, "Let the demo server send my signature", async () => {
+    if (own.pq) relayOffer(msg, "Let the CREDITS server send my signature", async () => {
       const r = await api("own/sign", { id: own.id, signature: own.pq });
       msg.innerHTML = r.ok ? `<span class="ok">✓ Verified on-chain with your key (relayed): song #${own.id} is ${r.live ? "LIVE" : "signed"}.</span>` + link(r.tx) : '<span class="no">' + esc(r.error || r.reason) + "</span>";
     });

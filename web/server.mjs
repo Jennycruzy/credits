@@ -92,7 +92,7 @@ async function registerCopy({ kind }) {
   });
 }
 async function licenseCopy({ id }) {
-  if (!cfg.copies[id]) throw new Error("not a demo copy");
+  if (!cfg.copies[id]) throw new Error("unknown copy");
   return serial(async () => {
     const r = await writeAs(blake, "license", [BigInt(id)], { gas: 300000n, value: parseEther("0.02") });
     return { tx: explorerTx(r.transactionHash), paid: "0.02" };
@@ -120,7 +120,7 @@ async function crossVmReceipt(note) {
 
 // Tier A: the copy's OWN fingerprint matches -> trustless freeze, now.
 async function catchDirect({ id }) {
-  const c = cfg.copies[id]; if (!c) throw new Error("not a demo copy");
+  const c = cfg.copies[id]; if (!c) throw new Error("unknown copy");
   const fpc = COPY[c.kind];
   const best = bestOffset(fpc.frames, FP.original.frames);
   const onchainBer = Number(await read("quoteBer", [fpc.frames, FP.original.frames, BigInt(best.offset)]));
@@ -332,7 +332,7 @@ async function sampleRegister() {
   });
 }
 async function sampleClear({ id, who }) {
-  if (!cfg.samples[id]) throw new Error("not a demo sample");
+  if (!cfg.samples[id]) throw new Error("unknown sample");
   const i = Number(who); if (i !== 0 && i !== 1) throw new Error("who: 0 (Ada) or 1 (Blake)");
   return serial(async () => {
     const w = i === 0 ? ada : blake;
@@ -342,7 +342,7 @@ async function sampleClear({ id, who }) {
   });
 }
 async function sampleLicense({ id }) {
-  if (!cfg.samples[id]) throw new Error("not a demo sample");
+  if (!cfg.samples[id]) throw new Error("unknown sample");
   return serial(async () => {
     const r = await writeAs(thief, "license", [BigInt(id)], { gas: 400000n, value: parseEther("0.1") });
     return { tx: explorerTx(r.transactionHash), ...(await sampleView(id)) };
@@ -350,7 +350,7 @@ async function sampleLicense({ id }) {
 }
 // a cleared sample contains the original's audio: it must not be "caught" as a copy
 async function sampleCatch({ id }) {
-  if (!cfg.samples[id]) throw new Error("not a demo sample");
+  if (!cfg.samples[id]) throw new Error("unknown sample");
   try { await pub.simulateContract({ address: ADDR, abi: ABI, functionName: "challengeDirect", args: [BigInt(id), 1n, 0n, FP.sample.frames, FP.original.frames], account: ada.account }); return { refused: false }; }
   catch (e) { return { refused: true, reason: (rawLog(e).match(/cleared sample of this song|no match|frozen/) || [rawLog(e).slice(0, 80)])[0] }; }
 }
