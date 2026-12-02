@@ -459,7 +459,8 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(206, { "content-type": type, "content-range": `bytes ${start}-${end}/${size}`, "accept-ranges": "bytes", "content-length": end - start + 1 });
       return fs.createReadStream(full, { start, end }).pipe(res);
     }
-    res.writeHead(200, { "content-type": type, "content-length": size, "accept-ranges": "bytes" });
+    const dl = url.searchParams.has("download") ? { "content-disposition": `attachment; filename="${path.basename(full)}"` } : {};
+    res.writeHead(200, { "content-type": type, "content-length": size, "accept-ranges": "bytes", ...dl });
     return fs.createReadStream(full).pipe(res);
   }
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",").pop().trim(); // nginx appends the real client last
