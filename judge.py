@@ -191,5 +191,35 @@ if mine:
     hit = [l for l in rcpt["logs"] if l["address"].lower() == ADDR.lower() and l["topics"][0] == topic]
     check("the receipt's EVM transaction really froze that copy in this contract", rcpt["status"] == "0x1" and bool(hit) and ("ber_bps" not in f or int(hit[0]["topics"][1], 16) == int(f["copy"])), f"copy #{f['copy']}, tx {f['evm_tx'][:14]}...")
 
+print("\n(10) a real user's own QoreX wallet sent its signature into the contract (native cross-VM call, no relayer):")
+import urllib.parse
+DEMO = {ADA_QOR, "qor1yl5hp5h4vaqfhpm7flqryz79y5jhu0arvnjzxn", "qor1e75vque59yn4thf7ugeumal4psv5h4mu5xkkw5", "qor1p0cgr88psp3tw43rn3ukhhynfaveeqv02mvrv3"}  # the demo's own accounts
+def bech32_to_hex(a):
+    CH = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"; data = [CH.index(c) for c in a[a.rindex("1") + 1:-6]]
+    acc = bits = 0; out = bytearray()
+    for v in data:
+        acc = (acc << 5) | v; bits += 5
+        while bits >= 8: bits -= 8; out.append((acc >> bits) & 0xff)
+    return "0x" + out.hex()
+def attrs(tx, kind): return [{a["key"]: a["value"] for a in e["attributes"]} for e in tx["events"] if e["type"] == kind]
+q = urllib.parse.quote(f"crossvm_request.target_contract='{ADDR.lower()}'")
+txs = get(f"/cosmos/tx/v1beta1/txs?query={q}&limit=50&order_by=2").get("tx_responses", [])
+SIGN = sel("sign(uint256,uint256,bytes,bool)"); found = None
+for tx in txs:
+    req = attrs(tx, "crossvm_request"); m = tx["tx"]["body"]["messages"][0]
+    if tx["code"] != 0 or not req or req[0].get("sender") in DEMO or m.get("@type") != "/qorechain.crossvm.v1.MsgCrossVMCall": continue
+    data = base64.b64decode(m["payload"]).hex()
+    if not data.startswith(SIGN): continue
+    found = (tx, req[0]["sender"], int(data[8:72], 16), int(data[72:136], 16)); break
+check("a wallet that is not one of the demo's accounts sent a sign() call as a native MsgCrossVMCall", found is not None, f"{found[1][:14]}..., tx {found[0]['txhash'][:12]}..." if found else "none in the latest 50 cross-VM calls")
+if found:
+    tx, sender, sid, wi = found
+    check("the chain verified that transaction's hybrid ML-DSA-87 signature and executed the call",
+          any(a.get("status") == "verified" and a.get("address") == sender for a in attrs(tx, "pqc_hybrid_verify")) and any(a.get("status") == "executed" for a in attrs(tx, "crossvm_response")))
+    wr = call(ADDR, sel("writerOf(uint256,uint256)") + w(sid) + w(wi))[2:]; sw = call(ADDR, sel("songs(uint256)") + w(sid))[2:]
+    sw = [sw[i:i + 64] for i in range(0, len(sw), 64)]
+    check(f"that wallet is writer {wi} of song #{sid}, has signed, and the song is live",
+          "0x" + wr[24:64] == bech32_to_hex(sender).lower() and int(wr[128:192], 16) == 1 and int(sw[4], 16) != 0, f"payee {('0x' + wr[24:64])[:12]}...")
+
 print(f"\n{'ALL CHECKS PASSED' if PASS else 'SOME CHECKS FAILED'}  ({time.time() - t0:.1f}s)")
 sys.exit(0 if PASS else 1)
