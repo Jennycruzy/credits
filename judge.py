@@ -145,13 +145,16 @@ check("genuine signature verifies", pqc_verify(pk, sig, msg))
 bad = [x for x in V["forgeries"] if pqc_verify(pk, bytes.fromhex(x["signature"]), bytes.fromhex(x.get("message", V["message"])))]
 check(f"{len(V['forgeries'])} forged signatures are all rejected", not bad, f"{len(bad)} accepted")
 
-print("\n(6) the demo writer's EVM window is scoped to this contract:")
+BRIDGE = "0x0000000000000000000000000000000000000901"
+RECEIPTS = "qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8"
+print("\n(6) the demo writer's EVM window is scoped to this contract and the cross-VM bridge:")
 win = get("/qorechain/pqc/v1/evm_window/" + ADA_QOR)
-targets = [t.lower() for t in win.get("allowed_targets", [])]
+targets = sorted(t.lower() for t in win.get("allowed_targets", []))
+scoped = set(targets) <= {ADDR.lower(), BRIDGE} and ADDR.lower() in targets
 if win.get("live"):
-    check("open window lists ONLY this contract", targets == [ADDR.lower()], f"allowed_targets={targets}, cap {int(win['max_value']) / 1e6:.2f} QOR")
+    check("open window lists ONLY this contract (+ the bridge)", scoped, f"allowed_targets={targets}, cap {int(win['max_value']) / 1e6:.2f} QOR")
 else:
-    check("last window listed ONLY this contract (none open right now)", targets == [ADDR.lower()], f"allowed_targets={targets}")
+    check("last window listed ONLY this contract (+ the bridge); none open right now", scoped, f"allowed_targets={targets}")
 
 print("\n(7) the published audio re-fingerprints to the committed fingerprints:")
 if shutil.which("fpcalc"):
@@ -170,6 +173,23 @@ a, b, c = tot("tierA_plain_copies"), tot("evasive_own_fingerprint"), tot("tierB_
 f1, f2 = r["false_matches_between_songs"], r["false_matches_via_correction_search"]
 print(f"  plain copies {a[0]}/{a[1]} · pitch/speed/tempo on own fingerprint {b[0]}/{b[1]} · after correction {c[0]}/{c[1]}")
 print(f"  false matches {f1['matched']}/{f1['pairs']} pairs · via correction search {f2['matched']}/{f2['pairs']} · exact-hash baseline {r['exact_hash_baseline']['caught']}/{r['exact_hash_baseline']['of']}")
+
+print("\n(9) every catch writes a cross-VM receipt into CosmWasm, through the 0x0901 bridge:")
+import base64
+def smart(q): return get(f"/cosmwasm/wasm/v1/contract/{RECEIPTS}/smart/" + base64.b64encode(json.dumps(q).encode()).decode())["data"]
+allowed = get("/qorechain/crossvm/v1/params").get("bridge_allowed_targets", [])
+check("the receipts contract is on the chain's cross-VM bridge allowlist", f"cosmwasm:{RECEIPTS}" in allowed)
+n = smart({"count": {}})["count"]; mine = None
+for i in range(n, max(0, n - 200), -1):
+    rc = smart({"receipt": {"id": i}})
+    if rc["sender"] == ADA_QOR and rc["note"].startswith("credits1|caught|"): mine = rc; break
+check("a CREDITS catch receipt is stored in the CosmWasm contract", mine is not None, f"receipt #{mine['id']}: {mine['note'][:60]}..." if mine else "none in the last 200")
+if mine:
+    f = dict(kv.split(":", 1) for kv in mine["note"].split("|")[2:])
+    rcpt = post(RPC, {"jsonrpc": "2.0", "id": 1, "method": "eth_getTransactionReceipt", "params": [f["evm_tx"]]})["result"]
+    topic = keccak256(b"FrozenDirect(uint256,uint256,uint256)") if "ber_bps" in f else keccak256(b"VariantResolved(uint256,bool)")
+    hit = [l for l in rcpt["logs"] if l["address"].lower() == ADDR.lower() and l["topics"][0] == topic]
+    check("the receipt's EVM transaction really froze that copy in this contract", rcpt["status"] == "0x1" and bool(hit) and ("ber_bps" not in f or int(hit[0]["topics"][1], 16) == int(f["copy"])), f"copy #{f['copy']}, tx {f['evm_tx'][:14]}...")
 
 print(f"\n{'ALL CHECKS PASSED' if PASS else 'SOME CHECKS FAILED'}  ({time.time() - t0:.1f}s)")
 sys.exit(0 if PASS else 1)
