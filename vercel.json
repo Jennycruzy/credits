@@ -1,13 +1,9 @@
 {
   "framework": null,
   "installCommand": "echo no install needed",
-  "buildCommand": "mkdir -p web/public/app && cp web/public/app.html web/public/app/index.html",
+  "buildCommand": "echo static site served from web/public",
   "outputDirectory": "web/public",
   "rewrites": [
-    {
-      "source": "/app",
-      "destination": "/app.html"
-    },
     {
       "source": "/credits-demo.mp4",
       "destination": "https://credits.38-49-216-59.sslip.io/credits-demo.mp4"

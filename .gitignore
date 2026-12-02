@@ -15,4 +15,3 @@ demo-config*.json
 web/demo-config*.json
 audio/*.wav
 web/registry.json
-web/public/app/

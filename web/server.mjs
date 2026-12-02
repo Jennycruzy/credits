@@ -448,7 +448,7 @@ const server = http.createServer(async (req, res) => {
   const h = routes[key];
   if (!h) {
     if (req.method !== "GET" && req.method !== "HEAD") return send(405, { error: "method" });
-    let f = url.pathname === "/" ? "/index.html" : (url.pathname === "/app" || url.pathname === "/app/") ? "/app.html" : url.pathname;
+    let f = url.pathname === "/" ? "/index.html" : (url.pathname === "/app" || url.pathname === "/app/" || url.pathname === "/app.html") ? "/app/index.html" : url.pathname;
     let full;
     try { full = path.resolve(PUBLIC, "." + decodeURIComponent(f)); } catch { return send(400, { error: "bad path" }); }
     if (!full.startsWith(PUBLIC + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return send(404, { error: "not found" });
