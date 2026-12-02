@@ -4,7 +4,16 @@
 
 **Catch a stolen song by its sound. Post-quantum song ownership on QoreChain.**
 
-Co-writers sign who owns a song with post-quantum keys. When someone uploads a copy (re-encoded, trimmed, even re-pitched), the contract recognises the recording itself, freezes the copy and sends the money it earned back to the real writers. Every catch also writes a receipt from the EVM into CosmWasm through QoreChain's cross-VM bridge.
+Co-writers sign who owns a song with post-quantum keys. When someone uploads a copy (re-encoded, trimmed, even re-pitched), the contract recognises the recording itself, freezes the copy and sends the money it earned back to the real writers.
+
+Built on QoreChain from end to end:
+
+- **ML-DSA-87 signatures checked on-chain** by QoreChain's `pqcKeyStatus` and `pqcVerify` precompiles, inside the contract, for every ownership, sample and payout decision.
+- **Cross-VM in both directions:** writers sign from their own **QoreX wallet**, which sends a native `MsgCrossVMCall` straight into the EVM contract, and every catch writes a receipt from the EVM into **CosmWasm** through the `0x0901` bridge.
+- **Hybrid post-quantum transactions** and key registration with proof of possession for every writer.
+- **Scoped EVM windows** with spend caps, so a leaked classical key can only touch this contract.
+- **ML-KEM-1024 sealed deal terms:** encrypted in the browser to the writer's on-chain key.
+- **QoreChain AI audits:** three reports, every finding answered with a test.
 
 | | |
 |---|---|
