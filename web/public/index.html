@@ -3,56 +3,569 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CREDITS — post-quantum song ownership</title>
-<meta name="description" content="Co-writers sign who owns a song with post-quantum keys. A copy registered later is caught by the song's own sound, on-chain, and its money goes back to the real writers.">
-<link rel="stylesheet" href="/style.css">
+<title>CREDITS — catch a stolen song by its sound</title>
+<meta name="description" content="Co-writers sign who owns a song with post-quantum keys. When someone uploads a copy, the contract catches it by the song's own sound and sends the money back to the real writers. Live on QoreChain.">
+<meta property="og:title" content="CREDITS — catch a stolen song by its sound">
+<meta property="og:description" content="Post-quantum song ownership, licensing and copy-catching on QoreChain.">
+<meta property="og:image" content="https://credits.38-49-216-59.sslip.io/img/credits-cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/credits-square.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0c0d10;--bg2:#0f1014;--panel:#15171c;--panel2:#1a1d23;--line:#262a33;--line2:#323743;
+  --ink:#eef0f4;--sub:#9aa3b2;--dim:#5d6575;--accent:#ff5a3c;--accent2:#ff7a60;--good:#36d399;--warn:#f2c14e;
+  --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:"JetBrains Mono","SFMono-Regular",ui-monospace,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;line-height:1.55}
+a{color:inherit}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+@media(max-width:600px){.wrap{padding:0 16px}}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:20;background:rgba(12,13,16,.82);backdrop-filter:saturate(140%) blur(10px);-webkit-backdrop-filter:saturate(140%) blur(10px);border-bottom:1px solid transparent;transition:border-color .3s}
+.nav.scrolled{border-bottom-color:var(--line)}
+.nav .in{display:flex;align-items:center;justify-content:space-between;height:66px}
+.brand{font-weight:800;letter-spacing:-.02em;font-size:20px;text-decoration:none}
+.brand b{color:var(--accent);font-weight:800}
+.links{display:flex;gap:28px;font-size:14.5px}
+.links a{color:var(--sub);text-decoration:none;transition:color .2s}
+.links a:hover{color:var(--ink)}
+@media(max-width:820px){.links{display:none}}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#1a0f0c;font-weight:600;padding:12px 20px;border-radius:10px;text-decoration:none;border:0;cursor:pointer;font-size:15px;font-family:var(--sans);transition:transform .2s var(--ease),background .2s}
+.btn:hover{background:var(--accent2);transform:translateY(-1px)}
+.btn .arr{transition:transform .2s var(--ease)}
+.btn:hover .arr{transform:translateX(3px)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+.btn.ghost:hover{box-shadow:inset 0 0 0 1px var(--sub);background:transparent}
+.btn.sm{padding:9px 15px;font-size:14px}
+
+/* hero */
+.hero{padding:72px 0 40px;display:grid;grid-template-columns:1fr 1.08fr;gap:56px;align-items:center}
+@media(max-width:1000px){.hero{grid-template-columns:1fr;gap:36px;padding-top:44px}}
+.kicker{font-family:var(--mono);font-size:12.5px;color:var(--sub);letter-spacing:.02em;display:flex;align-items:center;gap:10px;margin-bottom:22px}
+.kicker .dot{width:7px;height:7px;border-radius:50%;background:var(--good);box-shadow:0 0 0 0 rgba(54,211,153,.6);animation:pulse 2.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(54,211,153,.55)}70%{box-shadow:0 0 0 9px rgba(54,211,153,0)}100%{box-shadow:0 0 0 0 rgba(54,211,153,0)}}
+h1{font-size:clamp(40px,5.6vw,70px);line-height:1.02;letter-spacing:-.035em;margin:0 0 22px;font-weight:800}
+h1 .a{color:var(--accent)}
+.lede{font-size:clamp(17px,1.6vw,19.5px);color:var(--sub);max-width:540px;margin:0}
+.lede b{color:var(--ink);font-weight:600}
+.cta-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:32px}
+.proofline{margin-top:26px;font-size:13.5px;color:var(--dim);font-family:var(--mono)}
+.proofline a{color:var(--sub);text-decoration:none;border-bottom:1px solid var(--line2)}
+.proofline a:hover{color:var(--ink)}
+
+/* hero visual */
+.viz{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:18px;padding:22px 22px 18px;position:relative;overflow:hidden}
+.viz-head{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:12px;color:var(--sub);margin-bottom:10px}
+.viz-head .live{display:flex;align-items:center;gap:8px}
+.viz-foot span{min-width:0}
+@media(max-width:600px){.viz-head .live .lt{display:none}.viz-foot{flex-direction:column;gap:6px}}
+.viz-head .live i{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.track{display:flex;align-items:center;justify-content:space-between;font-size:13px;margin:10px 2px 6px}
+.track .nm{font-weight:600}
+.track .who{font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+.pill{font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--sub);transition:all .35s var(--ease)}
+.pill.live{color:var(--good);border-color:#1f4d3a}
+.pill.frozen{color:var(--accent);border-color:#5a2a20;background:rgba(255,90,60,.08)}
+svg.wave{width:100%;height:86px;display:block}
+.meter{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;margin:16px 2px 4px}
+.mbar{height:8px;border-radius:99px;background:#1e2128;position:relative;overflow:visible}
+.mbar .fill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--accent);width:0}
+.mbar .th{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--sub);left:30%}
+.mbar .thl{position:absolute;top:-22px;left:30%;transform:translateX(-50%);font-family:var(--mono);font-size:10.5px;color:var(--dim);white-space:nowrap}
+.mval{font-family:var(--mono);font-size:22px;font-weight:500;min-width:118px;text-align:right}
+.mlabel{font-family:var(--mono);font-size:11.5px;color:var(--dim);margin:2px 2px 0;min-height:17px}
+.payout{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;position:relative}
+.writer{border:1px solid var(--line);border-radius:12px;padding:11px 13px;background:rgba(255,255,255,.015);transition:border-color .4s}
+.writer.hit{border-color:#1f4d3a}
+.writer .n{font-size:13px;font-weight:600;display:flex;justify-content:space-between}
+.writer .n span{color:var(--dim);font-weight:500;font-family:var(--mono);font-size:11.5px}
+.writer .v{font-family:var(--mono);font-size:17px;color:var(--good);margin-top:3px}
+.coin{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--good);pointer-events:none;opacity:0}
+.viz-foot{display:flex;justify-content:space-between;margin-top:14px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.viz-foot a{color:var(--sub);text-decoration:none}
+.viz-foot a:hover{color:var(--ink)}
+
+/* sections */
+section{padding:96px 0;border-top:1px solid var(--line)}
+@media(max-width:600px){section{padding:68px 0}}
+.eyebrow{font-family:var(--mono);font-size:12.5px;color:var(--accent);margin-bottom:14px}
+h2{font-size:clamp(30px,3.6vw,44px);line-height:1.08;letter-spacing:-.03em;margin:0 0 16px;font-weight:800;max-width:780px}
+.intro{color:var(--sub);font-size:17.5px;max-width:660px;margin:0 0 44px}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+@media(max-width:820px){.stats{grid-template-columns:1fr}}
+.stat{padding:30px 28px;border-right:1px solid var(--line);background:var(--bg2)}
+.stat:last-child{border-right:0}
+@media(max-width:820px){.stat{border-right:0;border-bottom:1px solid var(--line)}.stat:last-child{border-bottom:0}}
+.stat .num{font-size:clamp(40px,4.4vw,56px);font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.stat .num .u{color:var(--accent)}
+.stat p{color:var(--sub);margin:12px 0 0;font-size:15px}
+.src{font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-top:14px}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+@media(max-width:900px){.steps{grid-template-columns:1fr}}
+.stepc{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;transition:border-color .3s,transform .3s var(--ease)}
+.stepc:hover{border-color:var(--line2);transform:translateY(-2px)}
+.stepc .no{font-family:var(--mono);font-size:12px;color:var(--accent)}
+.stepc h3{font-size:21px;margin:8px 0 8px;letter-spacing:-.01em}
+.stepc p{color:var(--sub);margin:0;font-size:15px}
+.mini{height:120px;margin:4px 0 18px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);position:relative;overflow:hidden;font-family:var(--mono);font-size:11.5px}
+/* mini 1: signature */
+.sigbox{position:absolute;inset:12px 14px 38px;color:var(--dim);line-height:1.5;word-break:break-all;overflow:hidden}
+.sigbox .k{color:var(--sub)}
+.sigok{position:absolute;left:14px;right:14px;bottom:0;padding:9px 0 10px;border-top:1px solid var(--line);background:var(--bg2);color:var(--good);opacity:0;transform:translateY(4px);transition:all .5s var(--ease)}
+.in-view .sigok{opacity:1;transform:none;transition-delay:1.6s}
+/* mini 2: split */
+.split{position:absolute;left:14px;right:14px;top:34px;height:14px;border-radius:99px;background:#1e2128;overflow:hidden;display:flex}
+.split i{display:block;height:100%;width:0;transition:width 1.2s var(--ease)}
+.split i:first-child{background:var(--accent)}
+.split i:last-child{background:#f6a493}
+.in-view .split i:first-child{width:60%}
+.in-view .split i:last-child{width:40%;transition-delay:.25s}
+.splitl{position:absolute;left:14px;right:14px;top:60px;display:flex;justify-content:space-between;color:var(--sub)}
+.splitp{position:absolute;left:14px;top:10px;color:var(--dim)}
+.splitt{position:absolute;left:14px;bottom:12px;color:var(--dim)}
+/* mini 3: catch */
+.mw{position:absolute;left:14px;right:14px;display:flex;gap:3px;align-items:center;height:30px}
+.mw i{flex:1;border-radius:2px;background:var(--line2);transition:background .3s}
+.mw.top{top:16px}.mw.bot{top:56px}
+.in-view .mw.top i{background:#c9ccd3}
+.in-view .mw.bot i{background:var(--accent)}
+.catchl{position:absolute;left:14px;bottom:10px;color:var(--good);opacity:0;transition:opacity .5s .9s}
+.in-view .catchl{opacity:1}
+
+/* two ways */
+.ways{display:grid;grid-template-columns:1.25fr .75fr;gap:36px;align-items:start}
+@media(max-width:900px){.ways{grid-template-columns:1fr}}
+.bars{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px 26px 12px}
+.brow{display:grid;grid-template-columns:200px 1fr 70px;gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.brow:first-of-type{border-top:0}
+@media(max-width:600px){.brow{grid-template-columns:1fr 60px}.brow .bl{grid-column:1/-1}}
+.bl b{display:block;font-size:15px;font-weight:600}
+.bl span{font-size:12.5px;color:var(--dim);font-family:var(--mono)}
+.bt{height:10px;border-radius:99px;background:#1e2128;position:relative}
+.bt .f{position:absolute;left:0;top:0;bottom:0;border-radius:99px;width:0;transition:width 1.3s var(--ease)}
+.bt .f.ok{background:var(--good)}.bt .f.miss{background:var(--warn)}.bt .f.no{background:var(--line2)}
+.bt .th{position:absolute;top:-7px;bottom:-7px;width:2px;background:var(--sub);left:60%}
+.bv{font-family:var(--mono);font-size:15px;text-align:right;font-variant-numeric:tabular-nums}
+.bleg{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11.5px;color:var(--dim);padding:10px 0 4px;margin-left:216px}
+@media(max-width:600px){.bleg{margin-left:0}}
+.verdict{font-size:12.5px;font-family:var(--mono);margin-top:4px}
+.verdict.ok{color:var(--good)}.verdict.miss{color:var(--warn)}.verdict.no{color:var(--dim)}
+.listen h3{font-size:19px;margin:0 0 6px}
+.listen p{color:var(--sub);font-size:15px;margin:0 0 18px}
+.player{display:flex;align-items:center;gap:14px;padding:13px 14px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:var(--bg2);cursor:pointer;transition:border-color .2s;width:100%;color:var(--ink);font-family:var(--sans);text-align:left}
+.player:hover{border-color:var(--line2)}
+.player.on{border-color:var(--accent)}
+.pbtn{width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;flex:none}
+.player.on .pbtn{background:var(--accent)}
+.pbtn svg{width:12px;height:12px}
+.pt{flex:1;min-width:0}
+.pt b{display:block;font-size:14.5px}
+.pt span{font-size:12px;color:var(--dim);font-family:var(--mono)}
+.prog{height:3px;background:#1e2128;border-radius:9px;margin-top:7px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--accent)}
+
+/* owners & samples */
+.more{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:900px){.more{grid-template-columns:1fr}}
+.mc{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;display:flex;flex-direction:column}
+.mc h3{font-size:21px;margin:6px 0 8px;letter-spacing:-.01em}
+.mc p{color:var(--sub);margin:0 0 18px;font-size:15px;flex:1}
+.mc .lnk{font-size:14.5px;color:var(--ink);text-decoration:none;font-weight:600}
+.mc .lnk:hover{color:var(--accent)}
+.mv{height:150px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);position:relative;overflow:hidden;margin-bottom:18px;font-family:var(--mono);font-size:11.5px}
+.ofile{position:absolute;left:16px;top:18px;padding:8px 10px;border:1px dashed var(--line2);border-radius:8px;color:var(--sub);transition:all .6s var(--ease)}
+.in-view .ofile{border-color:var(--accent);color:var(--ink)}
+.obars{position:absolute;left:16px;right:16px;top:62px;display:flex;gap:3px;align-items:center;height:26px}
+.obars i{flex:1;border-radius:2px;background:var(--line2);transform:scaleY(.2);transition:transform .5s var(--ease),background .5s}
+.in-view .obars i{transform:scaleY(1);background:var(--accent)}
+.oown{position:absolute;left:16px;right:16px;bottom:14px;display:flex;justify-content:space-between;align-items:center;opacity:0;transform:translateY(6px);transition:all .6s var(--ease) 1.1s}
+.in-view .oown{opacity:1;transform:none}
+.oown b{font-family:var(--sans);font-size:14px;color:var(--ink)}
+.oown span{color:var(--good)}
+.sbar{position:absolute;left:16px;right:16px;top:58px;height:16px;border-radius:99px;background:#1e2128;overflow:hidden;display:flex}
+.sbar i{height:100%;width:0;transition:width 1.2s var(--ease)}
+.sbar i:first-child{background:#f6a493}.sbar i:nth-child(2){background:var(--accent)}
+.in-view .sbar i:first-child{width:85%}.in-view .sbar i:nth-child(2){width:15%;transition-delay:.3s}
+.stop{position:absolute;left:16px;right:16px;top:18px;display:flex;justify-content:space-between;color:var(--sub)}
+.slab{position:absolute;left:16px;right:16px;top:84px;display:flex;justify-content:space-between;color:var(--sub)}
+.sclr{position:absolute;left:16px;bottom:14px;color:var(--good);opacity:0;transition:opacity .5s 1.3s}
+.in-view .sclr{opacity:1}
+
+/* pq */
+.pq{display:grid;grid-template-columns:.9fr 1.1fr;gap:28px;align-items:start}
+@media(max-width:960px){.pq{grid-template-columns:1fr}}
+.atk{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel)}
+.atk li{display:grid;grid-template-columns:22px 1fr auto;gap:14px;align-items:start;padding:15px 18px;border-top:1px solid var(--line);font-size:14.5px;opacity:.35;transition:opacity .5s}
+.atk li:first-child{border-top:0}
+.atk li.done{opacity:1}
+.atk .ic{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;margin-top:1px;transition:all .4s}
+.atk li.done .ic{border-color:var(--good);background:rgba(54,211,153,.1)}
+.atk .ic svg{width:10px;height:10px;opacity:0;transition:opacity .3s}
+.atk li.done .ic svg{opacity:1}
+.atk .why{display:block;color:var(--dim);font-size:12.5px;font-family:var(--mono);margin-top:3px}
+.atk .res{font-family:var(--mono);font-size:12px;color:var(--good);white-space:nowrap;opacity:0;transition:opacity .4s}
+.atk li.done .res{opacity:1}
+.term{background:#08090b;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.term .bar{display:flex;align-items:center;gap:7px;padding:12px 14px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--dim)}
+.term .bar i{width:10px;height:10px;border-radius:50%;background:#262a33}
+.term .bar span{margin-left:8px}
+.term pre{margin:0;padding:18px 18px 20px;font-family:var(--mono);font-size:12.5px;line-height:1.65;color:var(--sub);white-space:pre-wrap;word-break:break-word;min-height:420px}
+.term .p{color:var(--good)}.term .h{color:var(--ink)}.term .c{color:var(--accent)}
+.cur{display:inline-block;width:8px;height:15px;background:var(--sub);vertical-align:-2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* built on */
+.built{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.built .r{display:grid;grid-template-columns:300px 1fr;gap:24px;padding:18px 24px;border-top:1px solid var(--line);align-items:baseline;transition:background .2s}
+.built .r:first-child{border-top:0}
+.built .r:hover{background:var(--bg2)}
+@media(max-width:700px){.built .r{grid-template-columns:1fr;gap:4px}}
+.built .r b{font-family:var(--mono);font-size:13.5px;font-weight:500;color:var(--ink)}
+.built .r span{color:var(--sub);font-size:15px}
+
+/* final */
+.final{text-align:center;padding:110px 0}
+.final h2{margin:0 auto 16px}
+.final p{color:var(--sub);font-size:17.5px;max-width:560px;margin:0 auto 32px}
+.final .cta-row{justify-content:center}
+footer{border-top:1px solid var(--line);padding:30px 0 40px;color:var(--dim);font-size:13.5px}
+footer .in{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+footer a{color:var(--sub);text-decoration:none}
+footer a:hover{color:var(--ink)}
+footer .l{display:flex;gap:22px;flex-wrap:wrap}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(18px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.rv.in-view{opacity:1;transform:none}
+.rv.d1{transition-delay:.08s}.rv.d2{transition-delay:.16s}.rv.d3{transition-delay:.24s}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}html{scroll-behavior:auto}}
+</style>
 </head>
 <body>
-<div class="wrap">
-  <nav class="nav">
-    <div class="brand">CRE<b>DITS</b></div>
-    <a class="cta" href="/app">Open the live demo →</a>
-  </nav>
 
+<nav class="nav" id="nav"><div class="wrap in">
+  <a class="brand" href="/">CRE<b>DITS</b></a>
+  <div class="links"><a href="#problem">The problem</a><a href="#how">How it works</a><a href="#ways">Two ways to steal</a><a href="#more">Owners &amp; samples</a><a href="#proof">Proof</a></div>
+  <a class="btn sm" href="/app">Open the live demo <span class="arr">→</span></a>
+</div></nav>
+
+<div class="wrap">
   <header class="hero">
-    <span class="tag">Post-Quantum dApp · QoreChain</span>
-    <h1>A thief stole <span class="q">$23 million</span> in song royalties.<br>The writers spent years proving the songs were theirs.</h1>
-    <p class="lede">CREDITS makes that proof instant. Co-writers sign who owns a song with post-quantum keys. When a thief registers a copy, the contract catches it by the song's own sound: a re-encoded upload in one transaction, a re-pitched one through a bonded challenge anyone can check. Either way the stolen money goes back to the real writers.</p>
-    <div class="row">
-      <a class="btn" href="/app">Catch a copy, live →</a>
-      <a class="btn ghost" href="#how">How it works</a>
+    <div>
+      <div class="kicker"><span class="dot"></span>Live on QoreChain Diana testnet</div>
+      <h1>Catch a stolen song <span class="a">by its sound.</span></h1>
+      <p class="lede">Co-writers sign who owns a song with <b>post-quantum keys</b>. When someone uploads a copy — re-encoded, trimmed, even re-pitched — the contract recognises the recording itself and sends the money it earned <b>back to the real writers</b>.</p>
+      <div class="cta-row">
+        <a class="btn" href="/app">Catch a copy, live <span class="arr">→</span></a>
+        <a class="btn ghost" href="#how">How it works</a>
+      </div>
+      <div class="proofline">Every button in the demo is a real transaction · <a href="https://github.com/Jennycruzy/credits" target="_blank" rel="noopener">source</a> · <a href="https://credits.38-49-216-59.sslip.io/credits-demo.mp4" target="_blank" rel="noopener">video</a></div>
+    </div>
+
+    <div class="viz" id="viz" aria-label="Replay of a real on-chain catch">
+      <div class="viz-head"><span class="live"><i></i>replay<span class="lt"> of a real on-chain catch</span></span><span id="vstep">comparing…</span></div>
+      <div class="track"><span><span class="nm">“Midnight Oil”</span> <span class="who">· Ada &amp; Blake · signed ML-DSA-87</span></span><span class="pill live">original</span></div>
+      <svg class="wave" id="wTop" viewBox="0 0 600 86" preserveAspectRatio="none"></svg>
+      <div class="track"><span><span class="nm">“Midnight Oil (re-upload)”</span> <span class="who">· uploaded later by someone else</span></span><span class="pill live" id="cpill">live</span></div>
+      <svg class="wave" id="wBot" viewBox="0 0 600 86" preserveAspectRatio="none"></svg>
+      <div class="meter">
+        <div class="mbar"><div class="fill" id="mfill"></div><div class="th"></div><div class="thl">30% · match line</div></div>
+        <div class="mval" id="mval">—</div>
+      </div>
+      <div class="mlabel" id="mlabel">bit errors between the two fingerprints, computed on-chain</div>
+      <div class="payout" id="payout">
+        <div class="writer" id="wa"><div class="n">Ada <span>60%</span></div><div class="v" id="va">+0.0000 QOR</div></div>
+        <div class="writer" id="wb"><div class="n">Blake <span>40%</span></div><div class="v" id="vb">+0.0000 QOR</div></div>
+      </div>
+      <div class="viz-foot"><span>0.02 QOR the copy earned → the real writers</span><a href="https://testnet.qorescan.com/tx/0x8f30924473c9165b30e3ba9ec9fb3720e12d379585cdef05cf40b055a8c0ed05" target="_blank" rel="noopener">see the tx ↗</a></div>
     </div>
   </header>
-
-  <section class="sec" id="problem">
-    <h2>The problem is real, and expensive</h2>
-    <p class="muted">Royalties go missing in two ordinary ways — and both take years to put right.</p>
-    <div class="grid">
-      <div class="card"><h3>False claims</h3><p>In the MediaMuv case the U.S. DOJ charged a scheme that took <b>$20.8M–$23M</b> in YouTube royalties through false claims on roughly <b>50,000 songs</b>. The real writers had to prove ownership after the fact.</p></div>
-      <div class="card"><h3>Disputed splits</h3><p>When co-writers register different percentages, the money freezes. Songtrust: if one writer claims 70% and another 40%, "your royalties will be withheld until it's resolved." Some disputes run for years.</p></div>
-      <div class="card"><h3>Unmatched millions</h3><p>The Mechanical Licensing Collective reported roughly <b>$328M</b> in unmatched royalties — money owed to writers nobody has matched to a song.</p></div>
-      <div class="card"><h3>What CREDITS gives a writer</h3><p>A dated, post-quantum-signed proof of ownership, a licence desk that splits money on the spot, and a way to catch a copy by its sound — on-chain.</p></div>
-    </div>
-  </section>
-
-  <section class="sec" id="how">
-    <h2>How it works</h2>
-    <p class="muted">Three moves, all on QoreChain's Diana testnet.</p>
-    <div class="steps">
-      <div class="step"><span class="n">01</span><div><b>Sign.</b> Co-writers sign the split sheet — title, the song's acoustic fingerprint, each writer's share and payout address — with their ML-DSA-87 key. The contract verifies every signature on-chain with QoreChain's <span class="mono">pqcVerify</span> and <span class="mono">pqcKeyStatus</span> precompiles. The song is live only when all have signed.</div></div>
-      <div class="step"><span class="n">02</span><div><b>License.</b> Anyone licenses the song and the payment splits to the writers in the same transaction. Income for a brand-new registration waits in escrow during a challenge window.</div></div>
-      <div class="step"><span class="n">03</span><div><b>Catch.</b> Register a copy and anyone can challenge it. The contract compares the two songs' fingerprints on-chain; if they match and the copy is newer, it freezes the copy and redirects its money to the real writers.</div></div>
-    </div>
-    <div class="row"><a class="btn" href="/app">See it happen →</a></div>
-  </section>
-
-  <section class="sec">
-    <h2>Why post-quantum</h2>
-    <p class="muted">A signed-ownership registry is exactly what a quantum attacker breaks: steal a writer's ordinary key and you could forge a backdated claim. CREDITS is built on QoreChain so that a stolen classical key can't forge anything — a guarantee we verified on the live testnet with real transactions, seven ways. The live demo lets you try to break it yourself.</p>
-    <div class="row"><a class="btn ghost" href="/app#attack">Try to forge a claim →</a></div>
-  </section>
-
-  <div class="foot">CREDITS · built on QoreChain Diana testnet · post-quantum song ownership, licensing and copy-catching.</div>
 </div>
+
+<section id="problem"><div class="wrap">
+  <div class="eyebrow rv">The problem</div>
+  <h2 class="rv">Royalties go to whoever claims a song first. Proving it was yours takes years.</h2>
+  <p class="intro rv">False claims, disputed splits and unmatched recordings keep money away from the people who made the music.</p>
+  <div class="stats rv">
+    <div class="stat"><div class="num"><span class="u">$</span><span data-count="23" data-suffix="M">0</span></div><p>in YouTube royalties a scheme is charged with taking through false claims — the real writers had to prove the songs were theirs.</p><div class="src">U.S. DOJ · MediaMuv case · est. $20.8M–$23M</div></div>
+    <div class="stat"><div class="num"><span data-count="50000" data-sep="1">0</span></div><p>songs claimed in that one scheme. Each claim had to be fought separately.</p><div class="src">U.S. DOJ · MediaMuv case</div></div>
+    <div class="stat"><div class="num"><span class="u">$</span><span data-count="328" data-suffix="M">0</span></div><p>in royalties no one has matched to a song — money owed to writers who can't prove the match.</p><div class="src">The MLC · unmatched royalties</div></div>
+  </div>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <div class="eyebrow rv">How it works</div>
+  <h2 class="rv">Sign it. License it. Catch the copies.</h2>
+  <p class="intro rv">Three moves, all on QoreChain. The contract checks every signature and every fingerprint itself.</p>
+  <div class="steps">
+    <div class="stepc rv d1">
+      <div class="mini"><div class="sigbox"><span class="k">ML-DSA-87 · 4,627 bytes</span><br><span id="sighex"></span></div><div class="sigok">✓ pqcVerify (0x…0a01)</div></div>
+      <div class="no">01</div><h3>Sign</h3>
+      <p>Every co-writer signs the split sheet — the song's fingerprint, each share, each payout address — with a post-quantum key. The song goes live only when all have signed.</p>
+    </div>
+    <div class="stepc rv d2">
+      <div class="mini"><div class="splitp">licence paid · 1.00 QOR</div><div class="split"><i></i><i></i></div><div class="splitl"><span>Ada 0.60</span><span>Blake 0.40</span></div><div class="splitt">split in the same transaction</div></div>
+      <div class="no">02</div><h3>License</h3>
+      <p>Anyone licenses the song and the money splits to the writers on the spot. A brand-new upload's income waits in escrow for 72 hours, in case it's a copy.</p>
+    </div>
+    <div class="stepc rv d3">
+      <div class="mini"><div class="mw top" id="mwTop"></div><div class="mw bot" id="mwBot"></div><div class="catchl">match · copy frozen · money returned</div></div>
+      <div class="no">03</div><h3>Catch</h3>
+      <p>A later upload whose fingerprint matches an earlier song is frozen, and the money it collected goes to the original's writers.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="ways"><div class="wrap">
+  <div class="eyebrow rv">Two ways to steal a song</div>
+  <h2 class="rv">A re-upload is caught in one transaction. A re-pitched copy can't hide either.</h2>
+  <p class="intro rv">Measured on the real demo audio by the contract's own maths. Under 30% bit errors means the same recording.</p>
+  <div class="ways">
+    <div class="bars rv" id="bars">
+      <div class="brow"><div class="bl"><b>The re-upload</b><span>trimmed · quieter · re-encoded</span></div><div class="bt"><div class="f ok" data-w="3.69"></div><div class="th"></div></div><div class="bv" data-v="3.69">0%</div></div>
+      <div class="brow"><div class="bl"><b>Pitched up a semitone</b><span>its own fingerprint</span></div><div class="bt"><div class="f miss" data-w="42.22"></div><div class="th"></div></div><div class="bv" data-v="42.22">0%</div></div>
+      <div class="brow"><div class="bl"><b>…pitch-corrected</b><span>posted with a bond</span></div><div class="bt"><div class="f ok" data-w="3.00"></div><div class="th"></div></div><div class="bv" data-v="3.00">0%</div></div>
+      <div class="brow"><div class="bl"><b>An unrelated song</b><span>control</span></div><div class="bt"><div class="f no" data-w="39.63"></div><div class="th"></div></div><div class="bv" data-v="39.63">0%</div></div>
+      <div class="bleg"><span>0%</span><span>30% · match line</span><span>50%</span></div>
+    </div>
+    <div class="listen rv d1">
+      <h3>Hear it yourself</h3>
+      <p>Original music, made for this demo. The copies are the same recording, changed the way thieves change them.</p>
+      <button class="player" data-src="/audio/midnight-oil.mp3"><span class="pbtn"><svg viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg></span><span class="pt"><b>The original</b><span>“Midnight Oil” · Ada &amp; Blake</span><span class="prog"><i></i></span></span></button>
+      <button class="player" data-src="/audio/copy-reupload.m4a"><span class="pbtn"><svg viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg></span><span class="pt"><b>The re-upload</b><span>caught on-chain · 3.69%</span><span class="prog"><i></i></span></span></button>
+      <button class="player" data-src="/audio/copy-pitched.mp3"><span class="pbtn"><svg viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg></span><span class="pt"><b>The pitched copy</b><span>caught by bonded challenge · 3.00%</span><span class="prog"><i></i></span></span></button>
+      <div class="verdict ok" style="margin-top:14px">Anyone can rebuild the pitch-corrected fingerprint from the copy's published audio — and dispute a false claim within the window.</div>
+    </div>
+  </div>
+</div></section>
+
+<section id="more"><div class="wrap">
+  <div class="eyebrow rv">Beyond catching copies</div>
+  <h2 class="rv">Find who owns any song. Pay the songs you sample.</h2>
+  <p class="intro rv">The same fingerprints and post-quantum signatures, put to two everyday jobs.</p>
+  <div class="more">
+    <div class="mc rv d1">
+      <div class="mv"><div class="ofile">♪ track.mp3</div><div class="obars" id="obars"></div><div class="oown"><b>“Midnight Oil” · Ada 60 / Blake 40</b><span>369 bps · MATCH</span></div></div>
+      <div class="no" style="font-family:var(--mono);font-size:12px;color:var(--accent)">Who owns this song?</div>
+      <h3>Drop a song. Get its owner.</h3>
+      <p>Your browser fingerprints the file with Chromaprint compiled to WebAssembly — the audio never leaves your device — and finds the registered owner, with the contract's own verdict. One click pays its writers. Nobody owns it? Register it as yours and sign with QoreX.</p>
+      <a class="lnk" href="/app#check">Try it with your own file →</a>
+    </div>
+    <div class="mc rv d2">
+      <div class="mv"><div class="stop"><span>“Lights Out” · every 0.1 QOR</span><span>samples “Midnight Oil”</span></div><div class="sbar"><i></i><i></i></div><div class="slab"><span>Cara 0.085</span><span>Ada 0.009 · Blake 0.006</span></div><div class="sclr">cleared by Ada ✓ · Blake ✓ — ML-DSA-87</div></div>
+      <div class="no" style="font-family:var(--mono);font-size:12px;color:var(--accent)">Sample royalties</div>
+      <h3>Samples pay their originals.</h3>
+      <p>A song that samples another names the original and its cut. It can't go live until every writer of the original clears it with their post-quantum key — then every payment splits itself, and a cleared sample can never be “caught” as a copy.</p>
+      <a class="lnk" href="/app#sample">Clear a sample, live →</a>
+    </div>
+  </div>
+</div></section>
+
+<section id="proof"><div class="wrap">
+  <div class="eyebrow rv">Post-quantum, tested live</div>
+  <h2 class="rv">A stolen classical key can't forge who owns a song.</h2>
+  <p class="intro rv">Each attack runs against QoreChain from the demo — and from the command line. Then <span style="font-family:var(--mono);color:var(--ink)">judge.py</span> re-checks every claim against the live contract, with no keys.</p>
+  <div class="pq">
+    <ul class="atk rv" id="atk">
+      <li><span class="ic"><svg viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.5 2.6" stroke="#36d399" stroke-width="1.6" fill="none"/></svg></span><span>Forge a signature<span class="why">24 forgeries vs the ML-DSA-87 verifier</span></span><span class="res">all false</span></li>
+      <li><span class="ic"><svg viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.5 2.6" stroke="#36d399" stroke-width="1.6" fill="none"/></svg></span><span>Redirect a payout with a leaked classical key<span class="why">a real ECDSA signature</span></span><span class="res">bad PQ sig</span></li>
+      <li><span class="ic"><svg viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.5 2.6" stroke="#36d399" stroke-width="1.6" fill="none"/></svg></span><span>Classical-only transaction<span class="why">from a post-quantum account</span></span><span class="res">code 20</span></li>
+      <li><span class="ic"><svg viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.5 2.6" stroke="#36d399" stroke-width="1.6" fill="none"/></svg></span><span>Swap in the attacker's quantum key<span class="why">hybrid signature check</span></span><span class="res">refused</span></li>
+      <li><span class="ic"><svg viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.5 2.6" stroke="#36d399" stroke-width="1.6" fill="none"/></svg></span><span>Pay someone through the EVM window<span class="why">scoped to this contract only</span></span><span class="res">not allowed</span></li>
+      <li><span class="ic"><svg viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.5 2.6" stroke="#36d399" stroke-width="1.6" fill="none"/></svg></span><span>Spend over the window's cap<span class="why">while the account can afford it</span></span><span class="res">not admitted</span></li>
+      <li><span class="ic"><svg viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.5 2.6" stroke="#36d399" stroke-width="1.6" fill="none"/></svg></span><span>Register a see-through ML-KEM key<span class="why">all-zero public key</span></span><span class="res">code 251</span></li>
+    </ul>
+    <div class="term rv d1"><div class="bar"><i></i><i></i><i></i><span>python3 judge.py</span></div><pre id="term"></pre></div>
+  </div>
+  <div class="cta-row rv"><a class="btn ghost" href="/app#attack">Try to break it yourself <span class="arr">→</span></a></div>
+</div></section>
+
+<section id="built"><div class="wrap">
+  <div class="eyebrow rv">Built on QoreChain</div>
+  <h2 class="rv">Every guarantee comes from the chain, not from us.</h2>
+  <div class="built rv" style="margin-top:36px">
+    <div class="r"><b>pqcVerify · 0x…0a01</b><span>Checks every co-writer's ML-DSA-87 signature on the split sheet, and on any payout change.</span></div>
+    <div class="r"><b>pqcKeyStatus · 0x…0a02</b><span>The contract reads each writer's registered, possession-proven key from the chain.</span></div>
+    <div class="r"><b>Scoped EVM window</b><span>A writer's classical key may act — only on this contract, only up to a cap.</span></div>
+    <div class="r"><b>ML-KEM-1024</b><span>Side letters are sealed in the browser to the writer's on-chain key; only ciphertext is posted.</span></div>
+    <div class="r"><b>QoreX wallet</b><span>Writers sign straight from their wallet; anyone can relay, only their key can sign.</span></div>
+    <div class="r"><b>QCAI audit</b><span>Audited with QoreChain's AI contract auditor; every finding is covered by a test in the repo.</span></div>
+  </div>
+</div></section>
+
+<section class="final"><div class="wrap">
+  <h2 class="rv">Play the thief. Watch the money come back.</h2>
+  <p class="rv">The whole flow runs live on QoreChain's testnet — register a copy, pay for it, catch it.</p>
+  <div class="cta-row rv"><a class="btn" href="/app">Open the live demo <span class="arr">→</span></a><a class="btn ghost" href="https://github.com/Jennycruzy/credits" target="_blank" rel="noopener">Read the code</a></div>
+</div></section>
+
+<footer><div class="wrap in">
+  <span>CREDITS · post-quantum song ownership on QoreChain</span>
+  <span class="l"><a href="/app">Live demo</a><a href="https://github.com/Jennycruzy/credits" target="_blank" rel="noopener">GitHub</a><a href="https://credits.38-49-216-59.sslip.io/credits-demo.mp4" target="_blank" rel="noopener">Video</a><a id="fcontract" target="_blank" rel="noopener" href="https://testnet.qorescan.com/address/0x434f8699d537ee58e0ceccbca678faffd2c485ed">Contract</a></span>
+</div></footer>
+
+<script>
+(() => {
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = (s, r = document) => r.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+
+// nav border on scroll
+const nav = $("#nav"); addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 8), { passive: true });
+
+// reveal + per-element hooks
+const hooks = new Map();
+const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; e.target.classList.add("in-view"); (hooks.get(e.target) || []).forEach(f => f()); io.unobserve(e.target); }), { threshold: .18, rootMargin: "0px 0px -8% 0px" });
+const onView = (el, f) => { hooks.set(el, [...(hooks.get(el) || []), f]); io.observe(el); };
+document.querySelectorAll(".rv, .stepc").forEach(el => io.observe(el));
+
+// count-ups
+document.querySelectorAll("[data-count]").forEach(el => onView(el.closest(".stats"), () => {
+  const to = +el.dataset.count, sep = el.dataset.sep, suf = el.dataset.suffix || "", t0 = performance.now(), D = reduce ? 0 : 1600;
+  const fmt = v => (sep ? Math.round(v).toLocaleString("en-US") : Math.round(v)) + suf;
+  const f = t => { const k = D ? Math.min(1, (t - t0) / D) : 1; el.textContent = fmt(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}));
+
+// mini 1: scrolling signature hex
+const hex = "0123456789abcdef"; let sig = ""; for (let i = 0; i < 420; i++) sig += hex[(i * 7 + (i * i) % 13) % 16];
+$("#sighex").textContent = sig;
+// owner lookup bars
+const ob = $("#obars"); for (let i = 0; i < 40; i++) { const e = document.createElement("i"); e.style.height = (25 + 70 * Math.abs(Math.sin(i * 1.3) * Math.cos(i * .37))) + "%"; e.style.transitionDelay = (i * 22) + "ms"; ob.append(e); }
+document.querySelectorAll(".mc").forEach(el => io.observe(el));
+// mini 3: little matching waveforms
+const mtop = $("#mwTop"), mbot = $("#mwBot");
+for (let i = 0; i < 34; i++) { const h = 20 + 75 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * .45)); const a = document.createElement("i"), b = document.createElement("i"); a.style.height = h + "%"; b.style.height = Math.max(14, h * .62) + "%"; a.style.transitionDelay = b.style.transitionDelay = (i * 18) + "ms"; mtop.append(a); mbot.append(b); }
+
+// two-ways bars (scale: 50% BER = full width; match line at 30% = 60%)
+onView($("#bars"), () => {
+  document.querySelectorAll("#bars .f").forEach((f, i) => setTimeout(() => f.style.width = (Math.min(50, +f.dataset.w) * 2) + "%", reduce ? 0 : i * 160));
+  document.querySelectorAll("#bars .bv").forEach((v, i) => { const to = +v.dataset.v, t0 = performance.now() + (reduce ? 0 : i * 160), D = reduce ? 0 : 1300; const f = t => { const k = D ? Math.max(0, Math.min(1, (t - t0) / D)) : 1; v.textContent = (to * (1 - Math.pow(1 - k, 3))).toFixed(2) + "%"; if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+});
+
+// audio players
+let cur = null;
+document.querySelectorAll(".player").forEach(p => {
+  const a = new Audio(); a.preload = "none"; const bar = $(".prog i", p);
+  a.addEventListener("timeupdate", () => bar.style.width = (a.currentTime / (a.duration || 1) * 100) + "%");
+  a.addEventListener("ended", () => { p.classList.remove("on"); bar.style.width = "0"; cur = null; });
+  p.addEventListener("click", () => {
+    if (cur && cur.a !== a) { cur.a.pause(); cur.p.classList.remove("on"); }
+    if (!a.src) a.src = p.dataset.src;
+    if (a.paused) { a.play(); p.classList.add("on"); cur = { a, p }; } else { a.pause(); p.classList.remove("on"); cur = null; }
+  });
+});
+
+// attacks list + typing terminal
+const TERM = [
+  ["h", "CREDITS judge.py — contract 0x434f8699…85ed"],
+  ["", ""],
+  ["", "(1) on-chain fingerprint maths vs an independent matcher"],
+  ["p", "  [PASS] 12 random pairs: on-chain BER == off-chain BER — 12/12 exact"],
+  ["p", "  [PASS] a 1-frame overlap can never fake a match"],
+  ["", "(2) on-chain commitments are the real audio in the repo"],
+  ["p", "  [PASS] audioHash == keccak256(midnight-oil.mp3)"],
+  ["p", "  [PASS] fpCommit == keccak256(the published fingerprint)"],
+  ["", "(3) on the real audio, the contract decides"],
+  ["p", "  [PASS] re-upload MATCHES — 3.69%"],
+  ["p", "  [PASS] pitched copy does NOT match on its own — 42.22%"],
+  ["p", "  [PASS] pitch-corrected copy MATCHES — 3.00%"],
+  ["p", "  [PASS] unrelated song does NOT match — 39.63%"],
+  ["", "(4) the original is live, signed 2 of 2 with ML-DSA-87"],
+  ["", "(5) pqcVerify: genuine verifies, 8 forgeries rejected"],
+  ["", "(6) the writer's EVM window lists ONLY this contract"],
+  ["", "(7) the audio re-fingerprints to the committed fingerprints"],
+  ["", ""],
+  ["c", "ALL CHECKS PASSED"],
+];
+onView($("#atk"), () => { const li = [...document.querySelectorAll("#atk li")]; li.forEach((l, i) => setTimeout(() => l.classList.add("done"), reduce ? 0 : 350 + i * 420)); });
+onView($("#term"), () => {
+  const pre = $("#term"); pre.innerHTML = '<span class="h">$ </span>';
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  let out = '<span class="h">$ python3 judge.py</span>\n', li = 0;
+  if (reduce) { pre.innerHTML = out + TERM.map(([c, t]) => `<span class="${c}">${esc(t)}</span>`).join("\n"); return; }
+  const step = () => {
+    if (li >= TERM.length) { pre.innerHTML = out + '<span class="cur"></span>'; return; }
+    const [c, t] = TERM[li++]; out += `<span class="${c}">${esc(t)}</span>\n`; pre.innerHTML = out + '<span class="cur"></span>';
+    setTimeout(step, t ? 110 + Math.random() * 120 : 60);
+  };
+  setTimeout(step, 500);
+});
+
+// ---------------- hero: replay of the real catch ----------------
+const BER = 3.69, A_SHARE = 0.012, B_SHARE = 0.008;
+const wTop = $("#wTop"), wBot = $("#wBot"), mfill = $("#mfill"), mval = $("#mval"), mlabel = $("#mlabel"), vstep = $("#vstep"), cpill = $("#cpill");
+let top = [], bot = [];
+function build(W) {
+  const N = W.orig.length, pitch = 600 / N, bw = pitch * .56, SHIFT = 2;
+  const mk = (svg, v, i, fill) => { const h = Math.max(2, v * 40); const r = document.createElementNS(NS, "rect"); r.setAttribute("x", i * pitch); r.setAttribute("y", 43 - h); r.setAttribute("width", bw); r.setAttribute("height", 2 * h); r.setAttribute("rx", bw / 2); r.setAttribute("fill", fill); svg.appendChild(r); return r; };
+  top = W.orig.map((v, i) => mk(wTop, v, i, "#3a3f4b"));
+  bot = W.orig.map((_, i) => { const j = i - SHIFT; return mk(wBot, j >= 0 ? W.copy[j] : 0.02, i, "#3a3f4b"); });
+  if (reduce) { top.forEach(r => r.setAttribute("fill", "#c9ccd3")); bot.forEach(r => r.setAttribute("fill", "#ff5a3c")); mfill.style.width = (BER / 50 * 100) + "%"; mval.textContent = BER.toFixed(2) + "%"; finish(true); return; }
+  loop();
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function tween(D, f) { return new Promise(res => { const t0 = performance.now(); const g = t => { const k = Math.min(1, (t - t0) / D); f(k); k < 1 ? requestAnimationFrame(g) : res(); }; requestAnimationFrame(g); }); }
+function coin(fromEl, toEl, delay) {
+  const host = $("#viz"), c = document.createElement("span"); c.className = "coin"; host.appendChild(c);
+  const hb = host.getBoundingClientRect(), fb = fromEl.getBoundingClientRect(), tb = toEl.getBoundingClientRect();
+  const x0 = fb.left - hb.left + fb.width * (.35 + Math.random() * .3), y0 = fb.top - hb.top + fb.height / 2, x1 = tb.left - hb.left + tb.width / 2, y1 = tb.top - hb.top + 14;
+  return sleep(delay).then(() => tween(720, k => { const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; c.style.opacity = k < .9 ? 1 : (1 - k) * 10; c.style.left = (x0 + (x1 - x0) * e) + "px"; c.style.top = (y0 + (y1 - y0) * e - Math.sin(Math.PI * e) * 40) + "px"; })).then(() => c.remove());
+}
+function finish(stat) {
+  cpill.textContent = "frozen"; cpill.className = "pill frozen"; vstep.textContent = "caught";
+  mlabel.innerHTML = '<span style="color:var(--good)">MATCH</span> · same recording · copy frozen, its escrow goes to the writers';
+  if (stat) { $("#va").textContent = "+" + A_SHARE.toFixed(4) + " QOR"; $("#vb").textContent = "+" + B_SHARE.toFixed(4) + " QOR"; $("#wa").classList.add("hit"); $("#wb").classList.add("hit"); }
+}
+let visible = true;
+new IntersectionObserver(es => visible = es[0].isIntersecting).observe($("#viz"));
+async function loop() {
+  for (;;) {
+    while (!visible || document.hidden) await sleep(400);
+    // reset
+    top.forEach(r => r.setAttribute("fill", "#3a3f4b")); bot.forEach(r => r.setAttribute("fill", "#3a3f4b"));
+    mfill.style.width = "0"; mval.textContent = "—"; mval.style.color = ""; cpill.textContent = "live"; cpill.className = "pill live";
+    vstep.textContent = "comparing…"; mlabel.textContent = "bit errors between the two fingerprints, computed on-chain";
+    $("#va").textContent = "+0.0000 QOR"; $("#vb").textContent = "+0.0000 QOR"; $("#wa").classList.remove("hit"); $("#wb").classList.remove("hit");
+    await sleep(700);
+    // sweep: compare frame by frame; the running error settles on the real value
+    const N = top.length;
+    await tween(3200, k => {
+      const n = Math.floor(k * N);
+      for (let i = 0; i < n; i++) { top[i].setAttribute("fill", "#c9ccd3"); bot[i].setAttribute("fill", "#ff5a3c"); }
+      const noise = (1 - k) * (14 * Math.sin(k * 40) * Math.exp(-k * 3));
+      const v = Math.max(0, BER + Math.abs(noise) + (1 - k) * 22 * Math.exp(-k * 6));
+      mval.textContent = (k < .04 ? 0 : v).toFixed(2) + "%"; mfill.style.width = (Math.min(50, v) / 50 * 100) + "%";
+    });
+    mval.textContent = BER.toFixed(2) + "%"; mval.style.color = "var(--good)"; mfill.style.width = (BER / 50 * 100) + "%";
+    await sleep(500);
+    finish(false);
+    await sleep(450);
+    // the copy's escrow flows to the writers, 60/40
+    const from = wBot, wa = $("#wa"), wb = $("#wb");
+    const flights = [];
+    for (let i = 0; i < 6; i++) flights.push(coin(from, i % 5 < 3 ? wa : wb, i * 110));
+    await sleep(500);
+    await tween(900, k => { $("#va").textContent = "+" + (A_SHARE * k).toFixed(4) + " QOR"; $("#vb").textContent = "+" + (B_SHARE * k).toFixed(4) + " QOR"; });
+    wa.classList.add("hit"); wb.classList.add("hit");
+    await Promise.all(flights);
+    await sleep(3600);
+  }
+}
+fetch("/img/wave.json").then(r => r.json()).then(build).catch(() => {});
+})();
+</script>
 </body>
 </html>

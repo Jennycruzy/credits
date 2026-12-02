@@ -24,7 +24,7 @@ import json, os, random, subprocess, sys, time, urllib.request, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 RPC = os.environ.get("CREDITS_RPC", "https://evm-testnet.qore.host")
 REST = "https://api-testnet.qore.host"
-ADDR = os.environ.get("CREDITS_ADDR", "0x7fd96cb21d20f08f2d8b580eae2b600d4af95a85")
+ADDR = os.environ.get("CREDITS_ADDR", "0x434f8699d537ee58e0ceccbca678faffd2c485ed")
 ADA_QOR = "qor1zmxjrcwqp6578r6pl0hvfkd0ejlg5hnsxkukwj"
 AUDIO = os.path.join(HERE, "web", "public", "audio")
 FP = json.load(open(os.path.join(AUDIO, "fingerprints.json")))
