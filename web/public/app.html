@@ -210,7 +210,7 @@ async function load() {
 }
 async function loadWindow() {
   const w = await api("window"); if (w.error) return;
-  $("#window").innerHTML = `Ada's EVM window: ${w.live ? '<span class="ok">open</span>' : "closed"} · allowed target <span class="mono">${(w.allowedTargets || []).map(t => t.slice(0, 10) + "…").join(", ") || "none"}</span> (this contract + the cross-VM bridge) · ${w.remainingValueQor} QOR cap left · ${w.remainingTxs} txs left`;
+  $("#window").innerHTML = `Ada's EVM window: ${w.live ? '<span class="ok">open</span>' : "idle, opens on your next action"} · allowed target <span class="mono">${(w.allowedTargets || []).map(t => t.slice(0, 10) + "…").join(", ") || "none"}</span> (this contract + the cross-VM bridge) · ${w.remainingValueQor} QOR cap left · ${w.remainingTxs} txs left`;
 }
 
 document.querySelectorAll("[data-a]").forEach(b => b.addEventListener("click", async () => {
@@ -319,7 +319,7 @@ const ATTACKS = [
   ["leaked-key-payout", "Redirect a writer's money with their leaked classical key", "A real ECDSA signature from the writer's own classical key, asking the contract to change her payout address."],
   ["classical-only", "Send a classical-only transaction", "Sign a chain transaction from the writer's post-quantum account with only its classical key."],
   ["key-swap", "Swap in the attacker's quantum key", "Attach a fresh ML-DSA-87 key the attacker controls to the writer's transaction."],
-  ["window-target", "Use the EVM window to pay someone else", "The writer's classical EVM key is allowed to act, but only on this contract."],
+  ["window-target", "Use the EVM window to pay someone else", "The writer's classical EVM key is allowed to act, but only on this contract and the cross-VM bridge."],
   ["window-cap", "Drain more than the window allows", "Send more value than the window's cap."],
   ["kem-degenerate", "Register a see-through sealing key", "An all-zero ML-KEM-1024 key would make every 'sealed' letter readable by anyone."],
 ];

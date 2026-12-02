@@ -384,7 +384,7 @@ footer .l{display:flex;gap:22px;flex-wrap:wrap}
       <li><span class="ic"><svg viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.5 2.6" stroke="#36d399" stroke-width="1.6" fill="none"/></svg></span><span>Redirect a payout with a leaked classical key<span class="why">a real ECDSA signature</span></span><span class="res">bad PQ sig</span></li>
       <li><span class="ic"><svg viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.5 2.6" stroke="#36d399" stroke-width="1.6" fill="none"/></svg></span><span>Classical-only transaction<span class="why">from a post-quantum account</span></span><span class="res">code 20</span></li>
       <li><span class="ic"><svg viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.5 2.6" stroke="#36d399" stroke-width="1.6" fill="none"/></svg></span><span>Swap in the attacker's quantum key<span class="why">hybrid signature check</span></span><span class="res">refused</span></li>
-      <li><span class="ic"><svg viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.5 2.6" stroke="#36d399" stroke-width="1.6" fill="none"/></svg></span><span>Pay someone through the EVM window<span class="why">scoped to this contract only</span></span><span class="res">not allowed</span></li>
+      <li><span class="ic"><svg viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.5 2.6" stroke="#36d399" stroke-width="1.6" fill="none"/></svg></span><span>Pay someone through the EVM window<span class="why">scoped to this contract and the bridge</span></span><span class="res">not allowed</span></li>
       <li><span class="ic"><svg viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.5 2.6" stroke="#36d399" stroke-width="1.6" fill="none"/></svg></span><span>Spend over the window's cap<span class="why">while the account can afford it</span></span><span class="res">not admitted</span></li>
       <li><span class="ic"><svg viewBox="0 0 10 10"><path d="M1.5 5.2l2.2 2.2L8.5 2.6" stroke="#36d399" stroke-width="1.6" fill="none"/></svg></span><span>Register a see-through ML-KEM key<span class="why">all-zero public key</span></span><span class="res">code 251</span></li>
     </ul>
@@ -399,7 +399,8 @@ footer .l{display:flex;gap:22px;flex-wrap:wrap}
   <div class="built rv" style="margin-top:36px">
     <div class="r"><b>pqcVerify · 0x…0a01</b><span>Checks every co-writer's ML-DSA-87 signature on the split sheet, and on any payout change.</span></div>
     <div class="r"><b>pqcKeyStatus · 0x…0a02</b><span>The contract reads each writer's registered, possession-proven key from the chain.</span></div>
-    <div class="r"><b>Scoped EVM window</b><span>A writer's classical key may act, but only on this contract, only up to a cap.</span></div>
+    <div class="r"><b>Scoped EVM window</b><span>A writer's classical key may act, but only on this contract and the cross-VM bridge, and only up to a cap.</span></div>
+    <div class="r"><b>Cross-VM bridge · 0x…0901</b><span>Every caught copy writes a receipt from the EVM into a CosmWasm contract, in the same flow. judge.py traces it back to the freeze.</span></div>
     <div class="r"><b>ML-KEM-1024</b><span>Side letters are sealed in the browser to the writer's on-chain key; only ciphertext is posted.</span></div>
     <div class="r"><b>QoreX wallet</b><span>Writers sign straight from their wallet; anyone can relay, only their key can sign.</span></div>
     <div class="r"><b>QCAI audit</b><span>Audited with QoreChain's AI contract auditor: draft, final, and final on the QoreChain setting, which rates it quantum readiness HYBRID. All three reports and a test for every finding are in the repo.</span></div>
@@ -486,8 +487,10 @@ const TERM = [
   ["p", "  [PASS] unrelated song does NOT match: 39.63%"],
   ["", "(4) the original is live, signed 2 of 2 with ML-DSA-87"],
   ["", "(5) pqcVerify: genuine verifies, 8 forgeries rejected"],
-  ["", "(6) the writer's EVM window lists ONLY this contract"],
+  ["", "(6) the writer's EVM window lists ONLY this contract + the bridge"],
   ["", "(7) the audio re-fingerprints to the committed fingerprints"],
+  ["", "(9) cross-VM receipt in CosmWasm, via the 0x0901 bridge"],
+  ["p", "  [PASS] its EVM transaction froze that exact copy"],
   ["", ""],
   ["c", "ALL CHECKS PASSED"],
 ];
