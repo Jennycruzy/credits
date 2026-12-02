@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { Registry } from "@cosmjs/proto-signing";
 import { pqcSign, bech32ToHex, generatePqcKeypair, EthNativeSigner, KEM_ALGORITHM_ML_KEM_1024, qorechainRegistryTypes } from "@qorechain/sdk";
 import { ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
-import { decodeEventLog, parseEther } from "viem";
+import { decodeEventLog, parseEther, toHex } from "viem";
 import { makeWriter, ensureWindow, windowOf, nativeTx, transport, authState, pub, GAS, CHAIN_ID, REST, getJson, serial, fingerprintFile, bestOffset, fpCommit } from "./lib.mjs";
 import { aiDraft, aiAvailable } from "./ai.mjs";
 import { makeAttacks } from "./attacks.mjs";
@@ -21,6 +21,13 @@ const ABI = JSON.parse(fs.readFileSync(path.join(DIR, "../out/CreditsSplit.sol/C
 const FP = JSON.parse(fs.readFileSync(path.join(PUBLIC, "audio/fingerprints.json"), "utf8"));
 const ADDR = cfg.contract;
 const TARGETS = { targets: [ADDR] };
+// QoreChain's cross-VM bridge precompile and the shared CosmWasm receipts
+// contract it may call (already on x/crossvm bridge_allowed_targets).
+const BRIDGE = "0x0000000000000000000000000000000000000901";
+const RECEIPTS = "qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8";
+const BRIDGE_ABI = [{ type: "function", name: "executeCrossVMCall", stateMutability: "nonpayable", inputs: [{ name: "targetVM", type: "uint8" }, { name: "targetContract", type: "string" }, { name: "payload", type: "bytes" }], outputs: [{ name: "result", type: "bytes" }] }];
+// Ada's window is scoped to exactly two targets: CREDITS and the bridge.
+const ADA_TARGETS = { targets: [ADDR, BRIDGE] };
 cfg.copies = cfg.copies || {};
 const save = () => fs.writeFileSync(CFG, JSON.stringify(cfg, null, 2), { mode: 0o600 });
 const explorerTx = (h) => `https://testnet.qorescan.com/tx/${h}`;
@@ -29,7 +36,7 @@ let ada, blake, thief, cara;
 const read = (fn, args = []) => pub.readContract({ address: ADDR, abi: ABI, functionName: fn, args });
 const wait = (h) => pub.waitForTransactionReceipt({ hash: h, timeout: 60000 });
 async function writeAs(w, fn, args, { gas = 1500000n, value = 0n } = {}) {
-  await ensureWindow(w, TARGETS);
+  await ensureWindow(w, w === ada ? ADA_TARGETS : TARGETS);
   const r = await wait(await w.wc.writeContract({ address: ADDR, abi: ABI, functionName: fn, args, gas, value, ...GAS }));
   if (r.status !== "success") throw new Error(fn + " reverted on-chain");
   return r;
@@ -91,6 +98,26 @@ async function licenseCopy({ id }) {
     return { tx: explorerTx(r.transactionHash), paid: "0.02" };
   });
 }
+// After a catch, write a receipt into a CosmWasm contract from the EVM, through
+// QoreChain's cross-VM bridge (0x0901). The receipt names the frozen copy, the
+// original, the on-chain BER and the catch transaction.
+const receiptQuery = (id) => `${REST}/cosmwasm/wasm/v1/contract/${RECEIPTS}/smart/${Buffer.from(JSON.stringify({ receipt: { id } })).toString("base64")}`;
+async function crossVmReceipt(note) {
+  try {
+    await ensureWindow(ada, ADA_TARGETS);
+    const args = [1, RECEIPTS, toHex(JSON.stringify({ record: { note } }))];
+    const sim = await pub.simulateContract({ address: BRIDGE, abi: BRIDGE_ABI, functionName: "executeCrossVMCall", args, account: ada.account, gas: 1500000n });
+    const r = await wait(await ada.wc.writeContract({ address: BRIDGE, abi: BRIDGE_ABI, functionName: "executeCrossVMCall", args, gas: 1500000n, ...GAS }));
+    if (r.status !== "success") throw new Error("bridge call reverted");
+    let id = null;
+    try { id = JSON.parse(Buffer.from(sim.result.slice(2), "hex").toString()).id; } catch {}
+    const latest = (await getJson(`/cosmwasm/wasm/v1/contract/${RECEIPTS}/smart/${Buffer.from(JSON.stringify({ latest: {} })).toString("base64")}`)).data?.receipts || [];
+    const mine = latest.find(x => x.note === note && x.sender === ada.cosmos);
+    if (mine) id = mine.id;
+    return { ok: true, id, note, tx: explorerTx(r.transactionHash), query: id ? receiptQuery(id) : null, contract: RECEIPTS };
+  } catch (e) { return { ok: false, reason: rawLog(e).slice(0, 160) }; }
+}
+
 // Tier A: the copy's OWN fingerprint matches -> trustless freeze, now.
 async function catchDirect({ id }) {
   const c = cfg.copies[id]; if (!c) throw new Error("not a demo copy");
@@ -100,7 +127,8 @@ async function catchDirect({ id }) {
   if (onchainBer >= 3000) return { caught: false, ber: onchainBer, offset: best.offset, reason: "no match: the copy's own fingerprint is too far from the original (pitch/speed changed). Tier A cannot catch it — use the bonded challenge." };
   return serial(async () => {
     const r = await writeAs(ada, "challengeDirect", [BigInt(id), 1n, BigInt(best.offset), fpc.frames, FP.original.frames], { gas: 4000000n });
-    return { caught: true, ber: onchainBer, offset: best.offset, tx: explorerTx(r.transactionHash), gasUsed: r.gasUsed.toString() };
+    const receipt = await crossVmReceipt(`credits1|caught|copy:${id}|of:1|ber_bps:${onchainBer}|evm_tx:${r.transactionHash}`);
+    return { caught: true, ber: onchainBer, offset: best.offset, tx: explorerTx(r.transactionHash), gasUsed: r.gasUsed.toString(), receipt };
   });
 }
 // Tier B: a challenger posts a pitch-normalised fingerprint of the copy + a bond.
@@ -133,7 +161,8 @@ async function resolve({ id }) {
     try { await pub.simulateContract({ address: ADDR, abi: ABI, functionName: "resolveVariant", args: [BigInt(c.cid)], account: ada.account }); }
     catch (e) { const ch = await read("variantChallenges", [BigInt(c.cid)]); const left = Number(ch[4]) - Number((await pub.getBlock()).timestamp); return { ok: false, reason: left >= 0 ? `the counter-window is still open (${left + 1} s by block time) — anyone can dispute until then` : rawLog(e).slice(0, 120) }; }
     const r = await writeAs(ada, "resolveVariant", [BigInt(c.cid)], { gas: 600000n });
-    return { ok: true, tx: explorerTx(r.transactionHash) };
+    const receipt = await crossVmReceipt(`credits1|caught|copy:${id}|of:1|challenge:${c.cid}|evm_tx:${r.transactionHash}`);
+    return { ok: true, tx: explorerTx(r.transactionHash), receipt };
   });
 }
 

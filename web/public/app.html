@@ -210,7 +210,7 @@ async function load() {
 }
 async function loadWindow() {
   const w = await api("window"); if (w.error) return;
-  $("#window").innerHTML = `Ada's EVM window: ${w.live ? '<span class="ok">open</span>' : "closed"} · allowed target <span class="mono">${(w.allowedTargets || []).map(t => t.slice(0, 10) + "…").join(", ") || "none"}</span> (this contract only) · ${w.remainingValueQor} QOR cap left · ${w.remainingTxs} txs left`;
+  $("#window").innerHTML = `Ada's EVM window: ${w.live ? '<span class="ok">open</span>' : "closed"} · allowed target <span class="mono">${(w.allowedTargets || []).map(t => t.slice(0, 10) + "…").join(", ") || "none"}</span> (this contract + the cross-VM bridge) · ${w.remainingValueQor} QOR cap left · ${w.remainingTxs} txs left`;
 }
 
 document.querySelectorAll("[data-a]").forEach(b => b.addEventListener("click", async () => {
@@ -226,6 +226,7 @@ document.querySelectorAll("[data-a]").forEach(b => b.addEventListener("click", a
   else if (a === "catch-variant") log(r.already ? "already challenged" : `challenge #${r.cid} open — pitch-corrected fingerprint matches at ${(r.ber / 100).toFixed(2)}% (checked on-chain), ${r.bond} QOR bond posted. Anyone can dispute for ${r.windowSeconds}s.` + link(r.tx), "ok");
   else if (a === "recompute") log(`rebuilt from the copy's own audio (${esc(r.transform)}): ${r.frames} frames, bit-error-rate ${(r.ber / 100).toFixed(2)}% vs the original — ${r.sameAsPosted ? "identical to the posted fingerprint" : "differs from the posted fingerprint"}`, r.sameAsPosted ? "ok" : "no");
   else if (a === "resolve") log(r.ok ? "window closed undisputed — copy FROZEN, its escrow went to Ada and Blake, bond returned" + link(r.tx) : "not yet: " + esc(r.reason), r.ok ? "ok" : "warn");
+  if ((a === "catch-direct" || a === "resolve") && r.receipt) log(r.receipt.ok ? `cross-VM receipt #${r.receipt.id} written from the EVM into a CosmWasm contract through QoreChain's bridge (0x0901): <span class="mono">${esc(r.receipt.note.slice(0, 64))}…</span>` + link(r.receipt.tx) + (r.receipt.query ? ` <a href="${r.receipt.query}" target="_blank" rel="noopener">read it ↗</a>` : "") : "cross-VM receipt not written: " + esc(r.receipt.reason), r.receipt.ok ? "ok" : "warn");
   await load(); loadWindow();
   if (a === "copy" || a === "recompute") b.disabled = false;
 }));
