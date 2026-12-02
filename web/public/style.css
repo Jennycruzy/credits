@@ -74,3 +74,8 @@ select{background:#0a0b0e;color:var(--ink);border:1px solid var(--line);border-r
 .drop u{color:var(--accent);text-decoration:none}
 .inp{flex:1;min-width:220px;background:#0a0b0e;border:1px solid var(--line);border-radius:9px;color:var(--ink);font-family:var(--sans);font-size:15px;padding:11px 13px}
 .inp:focus{outline:none;border-color:var(--sub)}
+
+.howto{margin:10px 0 0;padding-left:22px;color:var(--sub);font-size:15px;line-height:1.55}
+.howto li{margin:6px 0}
+.howto a{color:var(--accent);text-decoration:none;font-weight:600}
+.howto b{color:var(--ink);font-weight:600}
