@@ -12,6 +12,24 @@ The final contract is deployed at `0x434f8699d537ee58e0ceccbca678faffd2c485ed`.
 
 Run the tests: `forge test` (46 tests, including a 256-run fuzz).
 
+## Post-quantum design: where the contract calls the PQC precompiles
+
+Every post-quantum check goes through one function, `_requirePqAuth` ([`src/CreditsSplit.sol`](../src/CreditsSplit.sol) line 224), which calls both precompiles:
+
+1. `pqcKeyStatus(who)` (0x…0a02) must report a key that is **registered**, **possession-proven**, and of algorithm **ML-DSA-87**. Otherwise: `no PQ key`.
+2. `pqcVerify(thatKey, signature, signBytes)` (0x…0a01) must return true. Otherwise: `bad PQ sig`. The key always comes from the chain, never from the caller, so nobody can supply their own key.
+
+| Call site | What it protects | Sign bytes | Tests |
+|---|---|---|---|
+| `sign` (line 233) | who owns a song and each writer's share: a song goes live only when every writer has signed | `splitSignBytes`: domain `credits-split-v1`, chain id, contract, song id, audio hash, fingerprint commitment, payees and shares | `test_sign_requires_pq_key`, `test_sign_rejects_bad_signature`, `test_sign_checks_the_writers_own_key`, `test_sign_via_wallet_verifies_wallet_framing` |
+| `clearSample` (line 268) | a sample cannot go live, or be paid, until every writer of the original clears it | `clearSignBytes`: binds the sample's terms | `test_sample_clearance_checks_the_original_writers_key`, `test_sample_sign_bytes_bind_the_sample_terms` |
+| `requestPayeeChange` (line 496) | where a writer's money goes: a leaked classical key cannot redirect it | `payeeSignBytes`: song, writer, new payee | `test_payee_change_rejects_bad_sig`, `test_payee_signature_cannot_be_replayed` |
+| all three | a key of another algorithm is refused | | `test_audit_qc_rejects_any_other_key_algorithm` |
+
+With `viaWallet = true` the signature is checked over the QoreX wallet framing (`walletSignBytes`), so writers can sign in their own QoreX wallet.
+
+On-chain evidence: every live song's signatures went through this path (`judge.py` sections 4, 5 and 10), and the writer Blake also called both precompiles directly from his post-quantum account ([`pqcKeyStatus` tx](https://testnet.qorescan.com/tx/0x91cf1f802fd832e8c48441f83206c9ba36854380579183af98b4fde365195b9c), [`pqcVerify` tx](https://testnet.qorescan.com/tx/0xe0848e2a792c50917fed6924426eb08201b64759b1592683f75e8d41c343c638); `judge.py` section 11).
+
 ## Draft findings and what we did
 
 | # | Finding (QCAI) | Severity | What we found | Change | Test |
