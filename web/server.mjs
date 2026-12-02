@@ -1,4 +1,4 @@
-// CREDITS demo backend — drives the live contract on QoreChain Diana testnet.
+// CREDITS demo backend: drives the live contract on QoreChain Diana testnet.
 // Every button in the app is a real transaction or a real chain query here.
 import http from "node:http";
 import fs from "node:fs";
@@ -392,7 +392,7 @@ async function openSealed({ hash }) {
   return { writer: name, text, block: rc.blockNumber.toString() };
 }
 
-// ------------------------------------------------------------------ attack panel (live) — see attacks.mjs
+// ------------------------------------------------------------------ attack panel (live), see attacks.mjs
 let attacks;
 // ------------------------------------------------------------------ http
 const routes = {

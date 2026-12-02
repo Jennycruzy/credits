@@ -67,7 +67,7 @@ step("original", "Midnight Oil is live, signed by both co-writers with ML-DSA-87
 {
   const r = await post("sample/register"); step("samples", "Cara registers “Lights Out”, sampling Midnight Oil at 15%, and signs", { tx: r.txs?.[0], result: `live=${r.live}`, error: r.error, songId: r.id });
   const a = await post("sample/clear", { id: r.id, who: 0 }); step("samples", "Ada clears the sample with her ML-DSA-87 key", { tx: a.tx, result: `live=${a.live}`, error: a.error });
-  const b = await post("sample/clear", { id: r.id, who: 1 }); step("samples", "Blake clears it — now it goes live", { tx: b.tx, result: `live=${b.live}`, error: b.error });
+  const b = await post("sample/clear", { id: r.id, who: 1 }); step("samples", "Blake clears it: now it goes live", { tx: b.tx, result: `live=${b.live}`, error: b.error });
   const l = await post("sample/license", { id: r.id }); step("samples", "a fan pays 0.1 QOR; the contract's split", { tx: l.tx, result: `Ada ${l.preview.ada} · Blake ${l.preview.blake} · Cara ${l.preview.cara} QOR`, error: l.error });
   const k = await post("sample/catch", { id: r.id }); step("samples", "trying to “catch” the cleared sample as a copy", { result: k.refused ? `refused: ${k.reason}` : "NOT refused" });
 }
@@ -101,7 +101,7 @@ if (process.env.CREDITS_OWNER_ADDRESS && process.env.CREDITS_OWNER_PQC_SEED_FILE
 // ---- 8. the attacks
 for (const a of ["forge-signature", "leaked-key-payout", "classical-only", "key-swap", "window-target", "window-cap", "kem-degenerate"]) {
   const r = await post("attack/" + a);
-  step("attack", a, { result: (r.rejected ? "REFUSED — " : "NOT REFUSED — ") + String(r.detail || r.error).slice(0, 150) });
+  step("attack", a, { result: (r.rejected ? "REFUSED: " : "NOT REFUSED: ") + String(r.detail || r.error).slice(0, 150) });
 }
 
 meta.finishedAt = new Date().toISOString();

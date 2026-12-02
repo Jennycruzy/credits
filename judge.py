@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-judge.py — re-check what CREDITS claims, from scratch, in about a minute.
+judge.py: re-check what CREDITS claims, from scratch, in about a minute.
 
 No keys, no build, no packages: plain Python 3 and JSON-RPC to the live
 contract on QoreChain Diana testnet. It checks that:
@@ -99,10 +99,10 @@ PASS = True
 def check(name, ok, detail=""):
     global PASS
     PASS = PASS and bool(ok)
-    print(f"  [{'PASS' if ok else 'FAIL'}] {name}" + (f" — {detail}" if detail else ""))
+    print(f"  [{'PASS' if ok else 'FAIL'}] {name}" + (f": {detail}" if detail else ""))
 
 t0 = time.time()
-print("CREDITS judge.py — contract", ADDR)
+print("CREDITS judge.py, contract", ADDR)
 
 print("\n(1) the contract's fingerprint maths, against an independent matcher:")
 random.seed(1); mism = 0
@@ -166,7 +166,7 @@ if shutil.which("fpcalc"):
 else:
     print("  [skip] fpcalc not installed (apt install libchromaprint-tools / brew install chromaprint)")
 
-print("\n(8) the 150-track catch study (recorded — rerun with study/catch_study.py):")
+print("\n(8) the 150-track catch study (recorded; rerun with study/catch_study.py):")
 r = json.load(open(os.path.join(HERE, "results", "catch-study.json")))
 tot = lambda k: (sum(v["caught"] for v in r[k].values()), sum(v["of"] for v in r[k].values()))
 a, b, c = tot("tierA_plain_copies"), tot("evasive_own_fingerprint"), tot("tierB_after_correction")

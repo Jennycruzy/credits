@@ -2,23 +2,23 @@
 
 CREDITS uses an AI model for one bounded job: turning a messy co-writing
 agreement into a draft split sheet that writers then review and sign. The model
-never holds a key, never signs, and never moves money — every ownership and
+never holds a key, never signs, and never moves money. Every ownership and
 payment decision is made by post-quantum signatures and contract rules.
 
 ## Where the model is used
 
 **Draft a split sheet from a messy agreement.**
-Input: a co-writing agreement in whatever form it exists — a chat export, a
+Input: a co-writing agreement in whatever form it exists: a chat export, a
 voice-note transcript, a PDF, or plain notes ("Ada wrote the topline, Blake did
 the beat, 60/40, pay Ada at …, Blake at …").
-Output: a structured draft — title, each writer, each share in basis points,
-each payout address — presented to the writers to edit.
+Output: a structured draft (title, each writer, each share in basis points,
+each payout address), presented to the writers to edit.
 
 The model's output is **a draft, not an authorization**:
 - Writers edit the draft, then each signs the final sheet with their own
   ML-DSA-87 key in their wallet. The contract verifies every signature with
   QoreChain's `pqcVerify` / `pqcKeyStatus` precompiles. A song is live only when
-  every writer has signed — the model cannot make a song live.
+  every writer has signed, so the model cannot make a song live.
 - Shares must sum to 100% or the contract rejects the registration.
 - The model never sees or handles a private key, and no model output can move
   funds or change a payout address (that needs a writer's post-quantum
@@ -30,7 +30,7 @@ The model's output is **a draft, not an authorization**:
 
 ## What the model is NOT used for
 
-- Not for deciding ownership, catching copies, or computing fingerprints — those
+- Not for deciding ownership, catching copies, or computing fingerprints: those
   are deterministic (acoustic fingerprint + on-chain bit-error-rate).
 - Not for signing, broadcasting, or authorizing any transaction.
 - Not in the trust path: if the model drafts a wrong split, the writers catch it

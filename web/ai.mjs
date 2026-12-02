@@ -1,6 +1,6 @@
 // AI split-sheet drafter. Reads a messy co-writing agreement and returns a
 // structured draft the writers review and sign. The model never signs and
-// never moves money — see AI_USAGE.md.
+// never moves money (see AI_USAGE.md).
 const KEY = process.env.OPENROUTER_API_KEY || "";
 const MODEL = process.env.CREDITS_AI_MODEL || "anthropic/claude-sonnet-5.5";
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-CREDITS catch study — how often does the contract's fingerprint rule catch a
+CREDITS catch study: how often does the contract's fingerprint rule catch a
 copy, and how often does it wrongly match a different song?
 
 Reproducible: downloads the N most-downloaded Creative Commons tracks from the
