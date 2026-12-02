@@ -124,7 +124,7 @@ async function catchDirect({ id }) {
   const fpc = COPY[c.kind];
   const best = bestOffset(fpc.frames, FP.original.frames);
   const onchainBer = Number(await read("quoteBer", [fpc.frames, FP.original.frames, BigInt(best.offset)]));
-  if (onchainBer >= 3000) return { caught: false, ber: onchainBer, offset: best.offset, reason: "no match: the copy's own fingerprint is too far from the original (pitch/speed changed). Tier A cannot catch it — use the bonded challenge." };
+  if (onchainBer >= 3000) return { caught: false, ber: onchainBer, offset: best.offset, reason: "no match: the copy's own fingerprint is too far from the original (pitch/speed changed). Tier A cannot catch it. Use the bonded challenge." };
   return serial(async () => {
     const r = await writeAs(ada, "challengeDirect", [BigInt(id), 1n, BigInt(best.offset), fpc.frames, FP.original.frames], { gas: 4000000n });
     const receipt = await crossVmReceipt(`credits1|caught|copy:${id}|of:1|ber_bps:${onchainBer}|evm_tx:${r.transactionHash}`);
@@ -159,7 +159,7 @@ async function resolve({ id }) {
   const c = cfg.copies[id]; if (!c?.cid) throw new Error("no challenge");
   return serial(async () => {
     try { await pub.simulateContract({ address: ADDR, abi: ABI, functionName: "resolveVariant", args: [BigInt(c.cid)], account: ada.account }); }
-    catch (e) { const ch = await read("variantChallenges", [BigInt(c.cid)]); const left = Number(ch[4]) - Number((await pub.getBlock()).timestamp); return { ok: false, reason: left >= 0 ? `the counter-window is still open (${left + 1} s by block time) — anyone can dispute until then` : rawLog(e).slice(0, 120) }; }
+    catch (e) { const ch = await read("variantChallenges", [BigInt(c.cid)]); const left = Number(ch[4]) - Number((await pub.getBlock()).timestamp); return { ok: false, reason: left >= 0 ? `the counter-window is still open (${left + 1} s by block time), anyone can dispute until then` : rawLog(e).slice(0, 120) }; }
     const r = await writeAs(ada, "resolveVariant", [BigInt(c.cid)], { gas: 600000n });
     const receipt = await crossVmReceipt(`credits1|caught|copy:${id}|of:1|challenge:${c.cid}|evm_tx:${r.transactionHash}`);
     return { ok: true, tx: explorerTx(r.transactionHash), receipt };
@@ -407,7 +407,7 @@ const server = http.createServer(async (req, res) => {
     return fs.createReadStream(full).pipe(res);
   }
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",").pop().trim(); // nginx appends the real client last
-  if (limited(ip, key)) return send(429, { error: "Easy — that's a lot of transactions from one visitor. Try again in a few minutes." });
+  if (limited(ip, key)) return send(429, { error: "Easy: that's a lot of transactions from one visitor. Try again in a few minutes." });
   let body = {};
   if (req.method === "POST") { const chunks = []; let n = 0; for await (const c of req) { n += c.length; if (n > 256 * 1024) return send(413, { error: "too large" }); chunks.push(c); } try { body = JSON.parse(Buffer.concat(chunks).toString() || "{}"); } catch {} }
   try { send(200, await h(body, url.searchParams)); } catch (e) { console.error(key, e); send(500, { error: rawLog(e).slice(0, 220) }); }

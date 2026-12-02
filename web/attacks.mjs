@@ -48,7 +48,7 @@ const chainWords = (r) => { const t = String(r.rawLog || ""); const code = r.cod
     const msg = await read("payeeSignBytes", [1n, 0n, thief.addr]);
     const ecdsa = await ada.account.signMessage({ message: { raw: msg } });
     try { await pub.simulateContract({ address: ADDR, abi: ABI, functionName: "requestPayeeChange", args: [1n, 0n, thief.addr, ecdsa, false], account: ada.account }); return ACCEPTED("payee change"); }
-    catch (e) { return refused("contract reverted: " + (rawLog(e).match(/bad PQ sig|no PQ key/)?.[0] || rawLog(e).slice(0, 100)) + " — a valid ECDSA signature from the writer's own classical key is not enough"); }
+    catch (e) { return refused("contract reverted: " + (rawLog(e).match(/bad PQ sig|no PQ key/)?.[0] || rawLog(e).slice(0, 100)) + ". A valid ECDSA signature from the writer's own classical key is not enough"); }
   },
   // 3. classical-only native transaction from the writer's post-quantum account:
   //    signed with the account's real classical key, but no ML-DSA half
@@ -60,7 +60,7 @@ const chainWords = (r) => { const t = String(r.rawLog || ""); const code = r.cod
     const m = { typeUrl: "/cosmos.bank.v1beta1.MsgSend", value: { fromAddress: ada.cosmos, toAddress: thief.cosmos, amount: [{ denom: "uqor", amount: "1" }] } };
     const signed = signClassicalEth({ account: ada.u, chainId: CHAIN_ID, accountNumber: st.accountNumber, sequence: st.sequence, messages: [m], fee: { amount: [{ denom: "uqor", amount: "200000" }], gas: "400000" }, encodeMessage: (x) => registry.encodeAsAny(x), signBytesVersion: "v2" });
     const t = await serial(() => transport.broadcastTx(signed.txRawBytes)).catch(e => ({ code: -1, rawLog: rawLog(e) }));
-    return t.code === 0 ? ACCEPTED(t.transactionHash) : refused("chain refused — " + chainWords(t).slice(0, 170));
+    return t.code === 0 ? ACCEPTED(t.transactionHash) : refused("chain refused: " + chainWords(t).slice(0, 170));
   },
   // 4. attacker attaches their OWN post-quantum key to the writer's transaction
   async "key-swap"() {
@@ -69,7 +69,7 @@ const chainWords = (r) => { const t = String(r.rawLog || ""); const code = r.cod
     const st = await authState(ada.cosmos);
     const m = { typeUrl: "/cosmos.bank.v1beta1.MsgSend", value: { fromAddress: ada.cosmos, toAddress: thief.cosmos, amount: [{ denom: "uqor", amount: "1" }] } };
     const r = await serial(() => s.signAndBroadcast(transport, { chainId: CHAIN_ID, accountNumber: st.accountNumber, sequence: st.sequence, messages: [m], fee: { amount: [{ denom: "uqor", amount: "200000" }], gas: "400000" } })).catch(e => ({ code: -1, rawLog: rawLog(e) }));
-    return r.code === 0 ? ACCEPTED(r.transactionHash) : refused("chain refused — " + chainWords(r).slice(0, 170));
+    return r.code === 0 ? ACCEPTED(r.transactionHash) : refused("chain refused: " + chainWords(r).slice(0, 170));
   },
   // 5. the writer's classical EVM key sends to an address outside the scoped window
   async "window-target"() {
@@ -99,7 +99,7 @@ const chainWords = (r) => { const t = String(r.rawLog || ""); const code = r.cod
       catch (e) {
         const why = rawLog(e);
         if (!/does not admit/i.test(why)) return { rejected: false, detail: "refused for another reason, not the cap: " + why.slice(0, 140) };
-        return refused(`tried ${(overU / 1e6).toFixed(2)} QOR — the account holds ${(balU / 1e6).toFixed(2)} — against a ${(rem / 1e6).toFixed(2)} QOR cap: ` + why.replace(/.*?(window[^.]*)\..*/i, "$1").slice(0, 140));
+        return refused(`tried ${(overU / 1e6).toFixed(2)} QOR (the account holds ${(balU / 1e6).toFixed(2)}) against a ${(rem / 1e6).toFixed(2)} QOR cap: ` + why.replace(/.*?(window[^.]*)\..*/i, "$1").slice(0, 140));
       }
     });
   },
@@ -107,7 +107,7 @@ const chainWords = (r) => { const t = String(r.rawLog || ""); const code = r.cod
   async "kem-degenerate"() {
     const zero = new Uint8Array(1568);
     const r = await serial(() => nativeTx(thief, [{ typeUrl: "/qorechain.pqc.v1.MsgRegisterKEMKey", value: { sender: thief.cosmos, algorithmId: KEM_ALGORITHM_ML_KEM_1024, publicKey: zero } }], "600000")).catch(e => ({ code: -1, rawLog: rawLog(e) }));
-    return r.code === 0 ? ACCEPTED(r.transactionHash) : refused("chain refused — " + chainWords(r).slice(0, 170));
+    return r.code === 0 ? ACCEPTED(r.transactionHash) : refused("chain refused: " + chainWords(r).slice(0, 170));
   },
 };
   return attacks;

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CREDITS — live demo</title>
-<meta name="description" content="Catch a stolen song copy by its sound and send its money back to the real writers — live on QoreChain Diana testnet.">
+<title>CREDITS · Live demo</title>
+<meta name="description" content="Catch a stolen song copy by its sound and send its money back to the real writers, live on QoreChain Diana testnet.">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 <meta property="og:image" content="https://credits.38-49-216-59.sslip.io/img/credits-cover.png">
@@ -22,7 +22,7 @@
   <!-- the original -->
   <section class="sec" style="border-top:0;padding-top:34px">
     <span class="tag">Live on QoreChain Diana testnet · every button is a real transaction</span>
-    <h2>“Midnight Oil” — the original</h2>
+    <h2>“Midnight Oil”, the original</h2>
     <p class="muted">Written by Ada and Blake. Both signed the split sheet with their ML-DSA-87 keys, and the contract checked each signature with QoreChain's <span class="mono">pqcVerify</span> precompile before the song went live.</p>
     <div class="card">
       <div class="songcard">
@@ -30,7 +30,7 @@
           <div style="font-size:19px;font-weight:600">“Midnight Oil” <span class="k">#1</span> <span class="pill live" id="o-state">live</span></div>
           <div class="writers" id="o-writers">loading…</div>
         </div>
-        <div style="text-align:right"><div class="k">held for the writers</div><div class="stat" id="o-earned">—</div></div>
+        <div style="text-align:right"><div class="k">held for the writers</div><div class="stat" id="o-earned">0.0000 QOR</div></div>
       </div>
       <audio controls preload="none" src="/audio/midnight-oil.mp3"></audio>
       <div class="k" id="window" style="margin-top:12px"></div>
@@ -42,7 +42,7 @@
   <section class="sec" id="check">
     <span class="tag">Who owns this song?</span>
     <h2>Drop any song. Find its owner.</h2>
-    <p class="muted">Your browser fingerprints the file with Chromaprint (compiled to WebAssembly) — the audio never leaves your device — and compares it with every song registered on CREDITS, by the contract's own rule. If nobody owns it, you can register it as yours.</p>
+    <p class="muted">Your browser fingerprints the file with Chromaprint (compiled to WebAssembly). The audio never leaves your device. It is compared it with every song registered on CREDITS, by the contract's own rule. If nobody owns it, you can register it as yours.</p>
     <label class="drop" id="drop"><input type="file" id="file" accept="audio/*"><span class="dt">Drop an audio file here, or <u>choose one</u></span><span class="k">MP3, M4A, WAV, OGG, FLAC · the first 2 minutes are used</span></label>
     <div class="row" style="margin-top:12px;align-items:center"><span class="k">or try:</span>
       <button class="btn sm ghost" data-sample="/audio/copy-reupload.m4a" data-name="re-upload.m4a">the thief's re-upload</button>
@@ -57,7 +57,7 @@
       <div class="steps">
         <div class="step"><span class="n">1</span><div style="flex:1">Connect QoreX (testnet) <span class="k" id="own-addr"></span></div><button class="btn sm" id="own-connect">Connect</button></div>
         <div class="step"><span class="n">2</span><div style="flex:1">Register the fingerprint and file hash on-chain</div><button class="btn sm" id="own-reg" disabled>Register</button></div>
-        <div class="step"><span class="n">3</span><div style="flex:1">Sign it in QoreX — it goes live, and copies of it can be caught</div><button class="btn sm" id="own-sign" disabled>Sign</button></div>
+        <div class="step"><span class="n">3</span><div style="flex:1">Sign it in QoreX: it goes live, and copies of it can be caught</div><button class="btn sm" id="own-sign" disabled>Sign</button></div>
       </div>
       <div class="k" id="own-msg" style="margin-top:12px"></div>
     </div>
@@ -75,7 +75,7 @@
         <div class="steps">
           <div class="step"><span class="n">1</span><div style="flex:1">Thief registers it</div><button class="btn sm" data-a="copy" data-k="reupload">Register</button></div>
           <div class="step"><span class="n">2</span><div style="flex:1">A fan pays 0.02 QOR</div><button class="btn sm" data-a="license" data-k="reupload" disabled>Pay</button></div>
-          <div class="step"><span class="n">3</span><div style="flex:1">Catch it — on-chain, now</div><button class="btn sm" data-a="catch-direct" data-k="reupload" disabled>Catch</button></div>
+          <div class="step"><span class="n">3</span><div style="flex:1">Catch it on-chain, now</div><button class="btn sm" data-a="catch-direct" data-k="reupload" disabled>Catch</button></div>
         </div>
         <div class="copystate" id="stA"></div>
       </div>
@@ -88,7 +88,7 @@
           <div class="step"><span class="n">2</span><div style="flex:1">A fan pays 0.02 QOR</div><button class="btn sm" data-a="license" data-k="pitched" disabled>Pay</button></div>
           <div class="step"><span class="n">3</span><div style="flex:1">Try the plain match</div><button class="btn sm ghost" data-a="catch-direct" data-k="pitched" disabled>Try</button></div>
           <div class="step"><span class="n">4</span><div style="flex:1">Bonded challenge: post the pitch-corrected fingerprint + 0.05 QOR</div><button class="btn sm" data-a="catch-variant" data-k="pitched" disabled>Challenge</button></div>
-          <div class="step"><span class="n">5</span><div style="flex:1">Check the claim yourself — rebuild it from the copy's audio</div><button class="btn sm ghost" data-a="recompute" data-k="pitched" disabled>Check</button></div>
+          <div class="step"><span class="n">5</span><div style="flex:1">Check the claim yourself: rebuild it from the copy's audio</div><button class="btn sm ghost" data-a="recompute" data-k="pitched" disabled>Check</button></div>
           <div class="step"><span class="n">6</span><div style="flex:1">After the dispute window: freeze it <span class="k" id="countdown"></span></div><button class="btn sm" data-a="resolve" data-k="pitched" disabled>Resolve</button></div>
         </div>
         <div class="copystate" id="stB"></div>
@@ -101,7 +101,7 @@
   <!-- co-write -->
   <section class="sec" id="cowrite">
     <span class="tag">AI drafts · your wallet signs</span>
-    <h2>Co-write a song with Ada — sign it with your own QoreX wallet</h2>
+    <h2>Co-write a song with Ada and sign it with your own QoreX wallet</h2>
     <p class="muted">Co-writing deals live in chat logs and voice notes. The model drafts the split; each writer signs it with their own post-quantum key. The model never signs and never moves money.</p>
     <textarea id="ai-in">Ada wrote the topline and most of the lyrics, Blake produced the beat and did the mix. We agreed Ada gets 60 and Blake 40. Call it "Midnight Oil".</textarea>
     <div class="row" style="margin-top:14px"><button class="btn ghost" id="ai-btn">Draft the split sheet with AI</button></div>
@@ -109,12 +109,12 @@
 
     <div class="card" style="margin-top:22px">
       <h3>Sign a real split sheet with your wallet</h3>
-      <p>You and Ada, 50/50, on the track “Paper Lanterns”. QoreX signs it with your ML-DSA-87 key; the contract fetches your registered key from the chain and verifies it with <span class="mono">pqcVerify</span>. You pay no gas — anyone may relay a signature, only your key can make one.</p>
+      <p>You and Ada, 50/50, on the track “Paper Lanterns”. QoreX signs it with your ML-DSA-87 key; the contract fetches your registered key from the chain and verifies it with <span class="mono">pqcVerify</span>. You pay no gas: anyone may relay a signature, only your key can make one.</p>
       <audio controls preload="none" src="/audio/paper-lanterns.mp3"></audio>
       <div class="steps">
         <div class="step"><span class="n">1</span><div style="flex:1">Connect QoreX (testnet) <span class="k" id="cw-addr"></span></div><button class="btn sm" id="cw-connect">Connect</button></div>
         <div class="step"><span class="n">2</span><div style="flex:1">Ada registers the song and signs her half</div><button class="btn sm" id="cw-start" disabled>Start</button></div>
-        <div class="step"><span class="n">3</span><div style="flex:1">You sign in QoreX — the song goes live</div><button class="btn sm" id="cw-sign" disabled>Sign</button></div>
+        <div class="step"><span class="n">3</span><div style="flex:1">You sign in QoreX and the song goes live</div><button class="btn sm" id="cw-sign" disabled>Sign</button></div>
       </div>
       <div class="k" id="cw-out" style="margin-top:12px"></div>
     </div>
@@ -124,7 +124,7 @@
   <section class="sec" id="sample">
     <span class="tag">Sample royalties · cleared with post-quantum signatures</span>
     <h2>Sample a song. Its writers get paid on every play.</h2>
-    <p class="muted">Cara's new track “Lights Out” uses a loop from “Midnight Oil” and offers its writers 15%. It can't go live until Ada and Blake each clear the sample with their ML-DSA-87 key. After that, every payment splits itself — and a cleared sample can never be “caught” as a copy of the song it samples.</p>
+    <p class="muted">Cara's new track “Lights Out” uses a loop from “Midnight Oil” and offers its writers 15%. It can't go live until Ada and Blake each clear the sample with their ML-DSA-87 key. After that, every payment splits itself, and a cleared sample can never be “caught” as a copy of the song it samples.</p>
     <div class="card">
       <div class="songcard"><div style="flex:1;min-width:0"><div style="font-size:19px;font-weight:600">“Lights Out” <span class="k" id="sm-id"></span> <span class="pill" id="sm-state">not registered</span></div>
         <div class="writers">Cara · 100% of what's left · samples “Midnight Oil” at 15%</div></div></div>
@@ -132,7 +132,7 @@
       <div class="steps">
         <div class="step"><span class="n">1</span><div style="flex:1">Cara registers the sample and signs her split sheet</div><button class="btn sm" data-sm="register">Register</button></div>
         <div class="step"><span class="n">2</span><div style="flex:1">Ada clears the sample (ML-DSA-87) <span class="k" id="sm-c0"></span></div><button class="btn sm" data-sm="clear0" disabled>Ada clears</button></div>
-        <div class="step"><span class="n">3</span><div style="flex:1">Blake clears it — now it goes live <span class="k" id="sm-c1"></span></div><button class="btn sm" data-sm="clear1" disabled>Blake clears</button></div>
+        <div class="step"><span class="n">3</span><div style="flex:1">Blake clears it, and now it goes live <span class="k" id="sm-c1"></span></div><button class="btn sm" data-sm="clear1" disabled>Blake clears</button></div>
         <div class="step"><span class="n">4</span><div style="flex:1">A fan pays 0.1 QOR for “Lights Out”</div><button class="btn sm" data-sm="license" disabled>Pay</button></div>
         <div class="step"><span class="n">5</span><div style="flex:1">Try to “catch” it as a copy of Midnight Oil</div><button class="btn sm ghost" data-sm="catch" disabled>Try</button></div>
       </div>
@@ -145,7 +145,7 @@
   <section class="sec" id="sealed">
     <span class="tag">ML-KEM-1024 · sealed in your browser</span>
     <h2>Seal the side letter</h2>
-    <p class="muted">Deal terms are nobody else's business. Your browser seals them to the writer's ML-KEM-1024 key — registered on QoreChain with <span class="mono">MsgRegisterKEMKey</span> — and only ciphertext goes on-chain.</p>
+    <p class="muted">Deal terms are nobody else's business. Your browser seals them to the writer's ML-KEM-1024 key (registered on QoreChain with <span class="mono">MsgRegisterKEMKey</span>), and only ciphertext goes on-chain.</p>
     <textarea id="terms">Side letter for "Midnight Oil": Blake gets a 5% producer point on sync deals over $10k. Ada keeps publishing admin.</textarea>
     <div class="row" style="margin-top:14px;align-items:center">
       <label class="k">Seal to <select id="seal-to"><option value="0">Ada</option><option value="1" selected>Blake</option></select></label>
@@ -221,11 +221,11 @@ document.querySelectorAll("[data-a]").forEach(b => b.addEventListener("click", a
   const r = await api(a, a === "copy" ? { kind: k } : { id });
   if (r.error) log("error: " + esc(r.error), "no");
   else if (a === "copy") { mine[k] = r.id; keep(); log(`thief registered #${r.id} and signed it with their own ML-DSA-87 key` + link(r.txs[0]), "ok"); }
-  else if (a === "license") log(`fan paid ${r.paid} QOR — held in escrow while the copy is inside its window` + link(r.tx), "ok");
-  else if (a === "catch-direct") log(r.caught ? `CAUGHT — on-chain bit-error-rate ${(r.ber / 100).toFixed(2)}% at offset ${r.offset} frames (under 30% = same recording). Copy frozen; its escrow went to Ada 60% / Blake 40%` + link(r.tx) : `no match — on-chain bit-error-rate ${(r.ber / 100).toFixed(2)}%. The pitch change fooled the plain matcher. Use the bonded challenge.`, r.caught ? "ok" : "warn");
-  else if (a === "catch-variant") log(r.already ? "already challenged" : `challenge #${r.cid} open — pitch-corrected fingerprint matches at ${(r.ber / 100).toFixed(2)}% (checked on-chain), ${r.bond} QOR bond posted. Anyone can dispute for ${r.windowSeconds}s.` + link(r.tx), "ok");
-  else if (a === "recompute") log(`rebuilt from the copy's own audio (${esc(r.transform)}): ${r.frames} frames, bit-error-rate ${(r.ber / 100).toFixed(2)}% vs the original — ${r.sameAsPosted ? "identical to the posted fingerprint" : "differs from the posted fingerprint"}`, r.sameAsPosted ? "ok" : "no");
-  else if (a === "resolve") log(r.ok ? "window closed undisputed — copy FROZEN, its escrow went to Ada and Blake, bond returned" + link(r.tx) : "not yet: " + esc(r.reason), r.ok ? "ok" : "warn");
+  else if (a === "license") log(`fan paid ${r.paid} QOR, held in escrow while the copy is inside its window` + link(r.tx), "ok");
+  else if (a === "catch-direct") log(r.caught ? `CAUGHT: on-chain bit-error-rate ${(r.ber / 100).toFixed(2)}% at offset ${r.offset} frames (under 30% = same recording). Copy frozen; its escrow went to Ada 60% / Blake 40%` + link(r.tx) : `no match: on-chain bit-error-rate ${(r.ber / 100).toFixed(2)}%. The pitch change fooled the plain matcher. Use the bonded challenge.`, r.caught ? "ok" : "warn");
+  else if (a === "catch-variant") log(r.already ? "already challenged" : `challenge #${r.cid} open. The pitch-corrected fingerprint matches at ${(r.ber / 100).toFixed(2)}% (checked on-chain), ${r.bond} QOR bond posted. Anyone can dispute for ${r.windowSeconds}s.` + link(r.tx), "ok");
+  else if (a === "recompute") log(`rebuilt from the copy's own audio (${esc(r.transform)}): ${r.frames} frames, bit-error-rate ${(r.ber / 100).toFixed(2)}% vs the original, ${r.sameAsPosted ? "identical to the posted fingerprint" : "differs from the posted fingerprint"}`, r.sameAsPosted ? "ok" : "no");
+  else if (a === "resolve") log(r.ok ? "window closed undisputed: copy FROZEN, its escrow went to Ada and Blake, bond returned" + link(r.tx) : "not yet: " + esc(r.reason), r.ok ? "ok" : "warn");
   if ((a === "catch-direct" || a === "resolve") && r.receipt) log(r.receipt.ok ? `cross-VM receipt #${r.receipt.id} written from the EVM into a CosmWasm contract through QoreChain's bridge (0x0901): <span class="mono">${esc(r.receipt.note.slice(0, 64))}…</span>` + link(r.receipt.tx) + (r.receipt.query ? ` <a href="${r.receipt.query}" target="_blank" rel="noopener">read it ↗</a>` : "") : "cross-VM receipt not written: " + esc(r.receipt.reason), r.receipt.ok ? "ok" : "warn");
   await load(); loadWindow();
   if (a === "copy" || a === "recompute") b.disabled = false;
@@ -251,7 +251,7 @@ let cw = {};
 $("#cw-connect").addEventListener("click", async () => {
   const out = $("#cw-out");
   const q = window.qorex?.native;
-  if (!q) { out.innerHTML = 'QoreX is not installed in this browser. Get it from the QoreChain site, create or import an account, switch to <b>testnet</b> and register your post-quantum key — then reload this page.'; return; }
+  if (!q) { out.innerHTML = 'QoreX is not installed in this browser. Get it from the QoreChain site, create or import an account, switch to <b>testnet</b> and register your post-quantum key, then reload this page.'; return; }
   try {
     await q.enable(CHAIN);
     const k = await q.getKey(CHAIN);
@@ -279,7 +279,7 @@ $("#cw-sign").addEventListener("click", async () => {
     out.textContent = "relaying your ML-DSA-87 signature to the contract…";
     const r = await api("cowrite/sign", { id: cw.id, signature: pq });
     if (r.error || !r.ok) throw new Error(r.error || r.reason);
-    out.innerHTML = `<span class="ok">✓ Verified on-chain with your registered key — song #${cw.id} is ${r.live ? "LIVE" : "signed"}.</span>` + link(r.tx);
+    out.innerHTML = `<span class="ok">✓ Verified on-chain with your registered key: song #${cw.id} is ${r.live ? "LIVE" : "signed"}.</span>` + link(r.tx);
   } catch (e) { out.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; $("#cw-sign").disabled = false; }
 });
 
@@ -303,7 +303,7 @@ $("#seal-btn").addEventListener("click", async () => {
     const r = await api("seal", { writerIndex: idx, kemCiphertext: hex(cipherText), box: hex(box) });
     if (r.error) throw new Error(r.error);
     sealedHash = r.hash; $("#open-btn").disabled = false;
-    out.innerHTML += `<div class="k" style="margin-top:8px"><span class="ok">✓ on-chain</span> — the chain holds only ciphertext.${link(r.tx, "see it ↗")}</div>`;
+    out.innerHTML += `<div class="k" style="margin-top:8px"><span class="ok">✓ on-chain</span>: the chain holds only ciphertext.${link(r.tx, "see it ↗")}</div>`;
   } catch (e) { out.innerHTML += '<div class="no">' + esc(e.message || e) + "</div>"; }
   $("#seal-btn").disabled = false;
 });
@@ -319,7 +319,7 @@ const ATTACKS = [
   ["leaked-key-payout", "Redirect a writer's money with their leaked classical key", "A real ECDSA signature from the writer's own classical key, asking the contract to change her payout address."],
   ["classical-only", "Send a classical-only transaction", "Sign a chain transaction from the writer's post-quantum account with only its classical key."],
   ["key-swap", "Swap in the attacker's quantum key", "Attach a fresh ML-DSA-87 key the attacker controls to the writer's transaction."],
-  ["window-target", "Use the EVM window to pay someone else", "The writer's classical EVM key is allowed to act — but only on this contract."],
+  ["window-target", "Use the EVM window to pay someone else", "The writer's classical EVM key is allowed to act, but only on this contract."],
   ["window-cap", "Drain more than the window allows", "Send more value than the window's cap."],
   ["kem-degenerate", "Register a see-through sealing key", "An all-zero ML-KEM-1024 key would make every 'sealed' letter readable by anyone."],
 ];
@@ -328,7 +328,7 @@ async function attack(id) {
   const b = document.querySelector(`[data-atk="${id}"]`), out = $("#r-" + id);
   b.disabled = true; out.textContent = "running live…";
   const r = await api("attack/" + id, {});
-  out.innerHTML = r.error ? '<span class="no">' + esc(r.error) + "</span>" : r.rejected ? `<span class="ok">✓ refused</span> — ${esc(r.detail)}` : `<span class="no">⚠ ${esc(r.detail)}</span>`;
+  out.innerHTML = r.error ? '<span class="no">' + esc(r.error) + "</span>" : r.rejected ? `<span class="ok">✓ refused</span>: ${esc(r.detail)}` : `<span class="no">⚠ ${esc(r.detail)}</span>`;
   b.disabled = false;
 }
 document.querySelectorAll("[data-atk]").forEach(b => b.addEventListener("click", () => attack(b.dataset.atk)));
@@ -361,11 +361,11 @@ async function check(ab, name) {
         <table style="margin-top:14px"><tr><td>bit errors vs the registered fingerprint</td><td class="mono" style="color:var(--ink);text-align:right">${(best.bps / 100).toFixed(2)}% at offset ${best.offset}</td></tr>
         <tr><td>the contract's own verdict (quoteBer, live eth_call)</td><td class="${q.match ? "y" : "no"}" style="text-align:right">${q.error ? esc(q.error) : q.bps + " bps · " + (q.match ? "MATCH" : "no match")}</td></tr>
         <tr><td>registered fingerprint == on-chain fpCommit (keccak, checked in your browser)</td><td class="${commitOk ? "y" : "no"}" style="text-align:right">${commitOk ? "✓ equal" : "✗ differs"}</td></tr></table>
-        <div class="row" style="margin-top:14px;align-items:center"><button class="btn" id="ck-lic">License it — 0.01 QOR to its writers</button><span class="k">paid from the demo's listener account; the split happens on-chain</span></div><div class="k" id="ck-lic-out" style="margin-top:10px"></div>`;
-      $("#ck-lic").onclick = async (e) => { e.target.disabled = true; $("#ck-lic-out").textContent = "paying…"; const r = await api("license-song", { id: s.id }); $("#ck-lic-out").innerHTML = r.error ? `<span class="no">${esc(r.error)}</span>` : `<span class="ok">✓ paid ${r.paid} QOR — ${s.liveAt && Date.now() / 1000 - s.liveAt < 72 * 3600 ? "held in escrow for this registration's first 72 hours, then split to the writers" : "split to the writers"}.</span>` + link(r.tx); };
+        <div class="row" style="margin-top:14px;align-items:center"><button class="btn" id="ck-lic">License it: 0.01 QOR to its writers</button><span class="k">paid from the demo's listener account; the split happens on-chain</span></div><div class="k" id="ck-lic-out" style="margin-top:10px"></div>`;
+      $("#ck-lic").onclick = async (e) => { e.target.disabled = true; $("#ck-lic-out").textContent = "paying…"; const r = await api("license-song", { id: s.id }); $("#ck-lic-out").innerHTML = r.error ? `<span class="no">${esc(r.error)}</span>` : `<span class="ok">✓ paid ${r.paid} QOR, ${s.liveAt && Date.now() / 1000 - s.liveAt < 72 * 3600 ? "held in escrow for this registration's first 72 hours, then split to the writers" : "split to the writers"}.</span>` + link(r.tx); };
     } else {
-      const near = best ? ` Closest: “${esc(best.song.title)}” at ${(best.bps / 100).toFixed(1)}% — under 30% means the same recording.` : "";
-      const pitchy = best && best.bps < 4600 ? ` <span class="warn">If this is a pitched or sped-up copy, its own fingerprint won't match — that's what the bonded challenge below is for.</span>` : "";
+      const near = best ? ` Closest: “${esc(best.song.title)}” at ${(best.bps / 100).toFixed(1)}%. Under 30% means the same recording.` : "";
+      const pitchy = best && best.bps < 4600 ? ` <span class="warn">If this is a pitched or sped-up copy, its own fingerprint won't match. That's what the bonded challenge below is for.</span>` : "";
       out.innerHTML = head + `<div style="font-size:18px;font-weight:600">No registered song matches.</div><div class="k" style="margin-top:6px">${near}${pitchy}</div>`;
       $("#own").style.display = "block"; $("#own-title").value = name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ");
     }
@@ -382,7 +382,7 @@ document.querySelectorAll("[data-sample]").forEach(b => b.addEventListener("clic
 let own = {};
 $("#own-connect").addEventListener("click", async () => {
   const q = window.qorex?.native, msg = $("#own-msg");
-  if (!q) { msg.innerHTML = 'QoreX is not installed in this browser. Install it, switch to <b>testnet</b> and register your post-quantum key — then reload this page.'; return; }
+  if (!q) { msg.innerHTML = 'QoreX is not installed in this browser. Install it, switch to <b>testnet</b> and register your post-quantum key, then reload this page.'; return; }
   try { await q.enable(CHAIN); const k = await q.getKey(CHAIN); own.address = k.bech32Address; $("#own-addr").innerHTML = `· <span class="mono">${esc(own.address)}</span>`; $("#own-reg").disabled = false; msg.textContent = "connected."; }
   catch (e) { msg.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; }
 });
@@ -400,7 +400,7 @@ $("#own-sign").addEventListener("click", async () => {
     const res = await window.qorex.native.signArbitrary(CHAIN, own.address, bytes);
     const pq = res?.pq?.signature || res?.signature?.pq?.signature; if (!pq) throw new Error("QoreX did not return a post-quantum signature");
     const r = await api("own/sign", { id: own.id, signature: pq }); if (r.error || !r.ok) throw new Error(r.error || r.reason);
-    msg.innerHTML = `<span class="ok">✓ Verified on-chain with your key — song #${own.id} is ${r.live ? "LIVE" : "signed"}. Drop a copy of it above and its owner will be found.</span>` + link(r.tx);
+    msg.innerHTML = `<span class="ok">✓ Verified on-chain with your key: song #${own.id} is ${r.live ? "LIVE" : "signed"}. Drop a copy of it above and its owner will be found.</span>` + link(r.tx);
   } catch (e) { msg.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; $("#own-sign").disabled = false; }
 });
 
@@ -431,9 +431,9 @@ document.querySelectorAll("[data-sm]").forEach(b => b.addEventListener("click", 
   else if (a === "license") r = await api("sample/license", { id: smId });
   else r = await api("sample/catch", { id: smId });
   if (r.error) { msg.innerHTML = '<span class="no">' + esc(r.error) + "</span>"; b.disabled = false; return; }
-  if (a === "catch") { msg.innerHTML = r.refused ? `<span class="ok">✓ refused by the contract: “${esc(r.reason)}”</span> — a cleared sample is the deal, not theft.` : '<span class="no">⚠ not refused</span>'; b.disabled = false; return; }
+  if (a === "catch") { msg.innerHTML = r.refused ? `<span class="ok">✓ refused by the contract: “${esc(r.reason)}”</span> A cleared sample is the deal, not theft.` : '<span class="no">⚠ not refused</span>'; b.disabled = false; return; }
   smRender(r);
-  msg.innerHTML = { register: "Registered and signed by Cara. Not live yet — the original's writers haven't cleared it.", clear0: "Ada cleared it with her ML-DSA-87 key. Still waiting for Blake.", clear1: "Blake cleared it. “Lights Out” is live.", license: "Paid. The contract splits it as shown." }[a] + link(r.tx || (r.txs || [])[0]);
+  msg.innerHTML = { register: "Registered and signed by Cara. Not live yet: the original's writers haven't cleared it.", clear0: "Ada cleared it with her ML-DSA-87 key. Still waiting for Blake.", clear1: "Blake cleared it. “Lights Out” is live.", license: "Paid. The contract splits it as shown." }[a] + link(r.tx || (r.txs || [])[0]);
   if (a === "register") b.disabled = false;
 }));
 
