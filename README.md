@@ -56,6 +56,17 @@ In the contract itself: a payout-address change requires the writer's ML-DSA-87 
 forge test        # 18 tests, including exact on-chain BER values
 ```
 
+## Run the demo server
+
+The live site is `web/server.mjs`, built on the QoreChain TypeScript SDK (`@qorechain/sdk`: hybrid ML-DSA-87 signing, PQC key registration with proof of possession, scoped EVM windows), `viem` and `@cosmjs/proto-signing`.
+
+```bash
+cd web
+npm ci
+CREDITS_MNEMONIC="<funded qor1 testnet mnemonic>" npm run setup-demo   # creates demo writers, registers their PQC keys, registers the original song
+npm start                                                               # http://localhost:8812
+```
+
 ## Judge it yourself (offline, under 90 s)
 
 ```bash

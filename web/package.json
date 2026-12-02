@@ -1,0 +1,18 @@
+{
+  "name": "credits-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CREDITS live demo server: drives the CreditsSplit contract on QoreChain Diana testnet",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.mjs",
+    "setup-demo": "node setup-demo.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@qorechain/sdk": "0.14.0",
+    "@cosmjs/proto-signing": "0.39.0",
+    "viem": "2.58.8"
+  }
+}
