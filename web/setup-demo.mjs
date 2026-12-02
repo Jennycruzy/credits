@@ -28,7 +28,7 @@ const wait = (h) => pub.waitForTransactionReceipt({ hash: h, timeout: 60000 });
 // ---- 1. audio + fingerprints ----
 const A = ROOT + "audio/", PUB = WEB + "public/audio/";
 fs.mkdirSync(PUB, { recursive: true });
-for (const f of ["midnight-oil.mp3", "copy-reupload.m4a", "copy-pitched.mp3", "paper-lanterns.mp3"]) fs.copyFileSync(A + f, PUB + f);
+for (const f of ["midnight-oil.mp3", "copy-reupload.m4a", "copy-pitched.mp3", "paper-lanterns.mp3", "lights-out.mp3"]) fs.copyFileSync(A + f, PUB + f);
 // Tier B: the challenger's pitch-normalised version of the pitched copy
 execFileSync("ffmpeg", ["-v", "error", "-y", "-i", PUB + "copy-pitched.mp3", "-af", "asetrate=44100/1.0595,aresample=44100,atempo=1.0595", "-c:a", "pcm_s16le", A + "copy-pitched-normalised.wav"]);
 const fileHash = (p) => keccak256(fs.readFileSync(p));
@@ -38,6 +38,7 @@ const fp = {
   pitched: fingerprintFile(PUB + "copy-pitched.mp3"),
   pitchedNormalised: fingerprintFile(A + "copy-pitched-normalised.wav"),
   unrelated: fingerprintFile(PUB + "paper-lanterns.mp3"),
+  sample: fingerprintFile(PUB + "lights-out.mp3"),
 };
 const vs = (k) => bestOffset(fp[k], fp.original);
 const fingerprints = {
@@ -48,6 +49,7 @@ const fingerprints = {
   pitched: { file: "copy-pitched.mp3", audioHash: fileHash(PUB + "copy-pitched.mp3"), frames: fp.pitched, ...vs("pitched"), how: "pitched up one semitone, same tempo, MP3 128k" },
   pitchedNormalised: { from: "copy-pitched.mp3", transform: "asetrate=44100/1.0595,aresample=44100,atempo=1.0595", frames: fp.pitchedNormalised, ...vs("pitchedNormalised") },
   unrelated: { file: "paper-lanterns.mp3", audioHash: fileHash(PUB + "paper-lanterns.mp3"), frames: fp.unrelated, ...vs("unrelated") },
+  sample: { file: "lights-out.mp3", audioHash: fileHash(PUB + "lights-out.mp3"), frames: fp.sample, ...vs("sample"), how: "a new track by Cara with a loop from Midnight Oil mixed in" },
 };
 fs.writeFileSync(PUB + "fingerprints.json", JSON.stringify(fingerprints));
 for (const k of ["reupload", "pitched", "pitchedNormalised", "unrelated"]) console.log(k.padEnd(18), "BER", (fingerprints[k].bps / 100).toFixed(2) + "%", "offset", fingerprints[k].offset);
@@ -59,10 +61,12 @@ const blakeM = old.blake?.mnemonic || (await DirectSecp256k1HdWallet.generate(24
 const blake = await makeWriter(blakeM);
 const thiefM = old.thief?.mnemonic || (await DirectSecp256k1HdWallet.generate(24, { prefix: "qor" })).mnemonic;
 const thief = await makeWriter(thiefM);
+const caraM = old.cara?.mnemonic || (await DirectSecp256k1HdWallet.generate(24, { prefix: "qor" })).mnemonic;
+const cara = await makeWriter(caraM); // writes a song that samples Midnight Oil
 const pqcOf = async (w) => (await getJson("/qorechain/pqc/v1/account/" + w.cosmos).catch(() => ({}))).found;
-for (const w of [blake, thief]) {
+for (const w of [blake, thief, cara]) {
   if (!(await pqcOf(w))) {
-    await bankSend(ada, w.cosmos, 3);
+    await bankSend(ada, w.cosmos, w === cara ? 0.6 : 3);
     const pop = signProofOfPossession({ chainId: CHAIN_ID, account: w.cosmos, keypair: w.u.pqc });
     const r = await nativeTx(w, [buildRegisterPqcKeyMsg(w.cosmos, { pqcKeypair: w.u.pqc, keyType: "hybrid", proofOfPossession: pop })]);
     console.log("PQC key", w.cosmos, r.code === 0 ? "registered" : r.rawLog);
@@ -105,7 +109,9 @@ fs.writeFileSync(CFG, JSON.stringify({
   ada: { mnemonic: ADA_MNEMONIC, addr: ada.addr, cosmos: ada.cosmos },
   blake: { mnemonic: blakeM, addr: blake.addr, cosmos: blake.cosmos },
   thief: { mnemonic: thiefM, addr: thief.addr, cosmos: thief.cosmos },
+  cara: { mnemonic: caraM, addr: cara.addr, cosmos: cara.cosmos },
   kem,
 }, null, 2));
 fs.chmodSync(CFG, 0o600);
+fs.rmSync(WEB + "registry.json", { force: true }); // songs registered on a previous deployment
 console.log("wrote demo-config.json");

@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { Registry } from "@cosmjs/proto-signing";
-import { pqcSign, generatePqcKeypair, EthNativeSigner, KEM_ALGORITHM_ML_KEM_1024, qorechainRegistryTypes } from "@qorechain/sdk";
+import { pqcSign, generatePqcKeypair, EthNativeSigner, KEM_ALGORITHM_ML_KEM_1024, qorechainRegistryTypes, openEvmWindowMsg } from "@qorechain/sdk";
 import { makeWriter, ensureWindow, windowOf, nativeTx, transport, authState, pub, GAS, CHAIN_ID, REST, serial } from "./lib.mjs";
 
 const hexOf = (u8) => "0x" + Buffer.from(u8).toString("hex");
@@ -79,14 +79,28 @@ const chainWords = (r) => { const t = String(r.rawLog || ""); const code = r.cod
       catch (e) { return refused("EVM transaction refused: " + rawLog(e).replace(/.*?(window[^.]*)\..*/i, "$1").slice(0, 180)); }
     });
   },
-  // 6. ...or tries to move more than the window's value cap
+  // 6. ...or tries to move more than the window's value cap. The account
+  //    must be able to afford the amount, so a refusal can only be the cap.
   async "window-cap"() {
     return serial(async () => {
-      await ensureWindow(ada, TARGETS);
-      const w = await windowOf(ada);
-      const over = BigInt(Number(w.remaining_value) + 1000000) * 1000000000000n; // remaining + 1 QOR, in wei
-      try { const h = await ada.wc.sendTransaction({ to: ADDR, value: over, gas: 60000n, ...GAS }); return ACCEPTED(h); }
-      catch (e) { return refused(`tried ${(Number(over) / 1e18).toFixed(2)} QOR against a ${(Number(w.remaining_value) / 1e6).toFixed(2)} QOR cap: ` + rawLog(e).replace(/.*?(window[^.]*)\..*/i, "$1").slice(0, 160)); }
+      const balU = Number((await pub.getBalance({ address: ada.addr })) / 1000000000000n); // uqor
+      let w = await windowOf(ada);
+      let rem = Number(w.remaining_value || 0);
+      if (!w.live || rem + 1500000 > balU) {
+        // open a scoped window whose cap sits well below the balance
+        const cap = Math.max(300000, Math.floor((balU - 1500000) / 2));
+        const r = await nativeTx(ada, [openEvmWindowMsg({ sender: ada.cosmos, blocks: 300, maxTxs: 20, maxValue: String(cap), allowedTargets: [ADDR] })], "1500000");
+        if (r.code !== 0) return { rejected: false, detail: "could not open a test window: " + (r.rawLog || "").slice(0, 120) };
+        w = await windowOf(ada); rem = Number(w.remaining_value);
+      }
+      const overU = rem + 500000; // cap + 0.5 QOR
+      if (overU + 500000 > balU) return { rejected: false, detail: `balance ${(balU / 1e6).toFixed(2)} QOR is too low to test the cap honestly` };
+      try { const h = await ada.wc.sendTransaction({ to: ADDR, value: BigInt(overU) * 1000000000000n, gas: 60000n, ...GAS }); return ACCEPTED(h); }
+      catch (e) {
+        const why = rawLog(e);
+        if (!/does not admit/i.test(why)) return { rejected: false, detail: "refused for another reason, not the cap: " + why.slice(0, 140) };
+        return refused(`tried ${(overU / 1e6).toFixed(2)} QOR — the account holds ${(balU / 1e6).toFixed(2)} — against a ${(rem / 1e6).toFixed(2)} QOR cap: ` + why.replace(/.*?(window[^.]*)\..*/i, "$1").slice(0, 140));
+      }
     });
   },
   // 7. register a degenerate ML-KEM key (anything sealed to it would be readable by anyone)

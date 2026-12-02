@@ -25,7 +25,7 @@ cfg.copies = cfg.copies || {};
 const save = () => fs.writeFileSync(CFG, JSON.stringify(cfg, null, 2), { mode: 0o600 });
 const explorerTx = (h) => `https://testnet.qorescan.com/tx/${h}`;
 
-let ada, blake, thief;
+let ada, blake, thief, cara;
 const read = (fn, args = []) => pub.readContract({ address: ADDR, abi: ABI, functionName: fn, args });
 const wait = (h) => pub.waitForTransactionReceipt({ hash: h, timeout: 60000 });
 async function writeAs(w, fn, args, { gas = 1500000n, value = 0n } = {}) {
@@ -166,6 +166,117 @@ async function cowriteSign({ id, signature }) {
   });
 }
 
+// ------------------------------------------------------------------ who owns this song? + register your own
+// The registry lists every live song whose full fingerprint is published, so a
+// browser can fingerprint any file and look for its owner. Anyone can check a
+// listed fingerprint against the song's on-chain fpCommit (keccak256).
+const REG = path.join(DIR, "registry.json");
+const reg = fs.existsSync(REG) ? JSON.parse(fs.readFileSync(REG, "utf8")) : { songs: {} };
+const saveReg = () => fs.writeFileSync(REG, JSON.stringify(reg));
+const PQC_STATUS_ABI = [{ type: "function", name: "pqcKeyStatus", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "bool" }, { type: "uint8" }, { type: "bytes" }, { type: "bool" }] }];
+const pqcStatus = (hex) => pub.readContract({ address: "0x0000000000000000000000000000000000000a02", abi: PQC_STATUS_ABI, functionName: "pqcKeyStatus", args: [hex] });
+const clean = (t) => String(t || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80);
+
+async function registry() {
+  const entries = [{ id: 1, title: "Midnight Oil", frames: FP.original.frames, writers: [{ name: "Ada", share: 6000, addr: cfg.ada.addr }, { name: "Blake", share: 4000, addr: cfg.blake.addr }] }];
+  for (const [id, c] of Object.entries(cfg.cowrites || {})) entries.push({ id: Number(id), title: "Paper Lanterns", frames: FP.unrelated.frames, writers: [{ name: "co-writer", share: 5000, addr: bech32ToHex(c.address) }, { name: "Ada", share: 5000, addr: cfg.ada.addr }] });
+  for (const [id, r] of Object.entries(reg.songs)) entries.push({ id: Number(id), title: r.title, frames: r.frames, writers: [{ name: r.address, share: 10000, addr: r.evm }] });
+  const out = [];
+  for (const e of entries) {
+    const s = await read("songs", [BigInt(e.id)]);
+    out.push({ ...e, live: s[4] !== 0n, frozen: s[5], fpCommit: s[1], liveAt: Number(s[4]), registeredAt: Number(s[3]) });
+  }
+  return { contract: ADDR, songs: out.filter(x => !x.frozen) };
+}
+// the contract's own verdict on a match the browser found
+async function quote({ frames, songId, offset }) {
+  if (!Array.isArray(frames) || frames.length < 64 || frames.length > 2048 || !frames.every(x => Number.isInteger(x) && x >= 0 && x <= 0xffffffff)) throw new Error("frames: 64–2048 uint32 values");
+  const all = (await registry()).songs; const e = all.find(x => x.id === Number(songId)); if (!e) throw new Error("no such song");
+  const bps = Number(await read("quoteBer", [frames, e.frames, BigInt(Math.trunc(Number(offset) || 0))]));
+  return { songId: e.id, bps, match: bps < 3000 };
+}
+async function ownRegister({ address, title, audioHash, frames }) {
+  if (!/^qor1[02-9ac-hj-np-z]{38}$/.test(String(address))) throw new Error("expected a qor1… address");
+  if (!/^0x[0-9a-f]{64}$/i.test(String(audioHash))) throw new Error("audioHash");
+  if (!Array.isArray(frames) || frames.length < 64 || frames.length > 2048 || !frames.every(x => Number.isInteger(x) && x >= 0 && x <= 0xffffffff)) throw new Error("fingerprint must be 64–2048 frames (about 8 s to 4 min of audio)");
+  const hex = bech32ToHex(address);
+  const st = await pqcStatus(hex);
+  if (!st[0] || !st[3] || st[1] !== 1) return { ok: false, reason: "This QoreX account has no registered, possession-proven ML-DSA-87 key on testnet yet. In QoreX, switch to testnet and register your post-quantum key, then try again." };
+  return serial(async () => {
+    const r = await writeAs(ada, "register", [audioHash, fpCommit(frames), [hex], [10000]], { gas: 700000n });
+    const id = Number(await read("songCount"));
+    reg.songs[id] = { title: clean(title) || "Untitled", address, evm: hex, frames }; saveReg();
+    const sb = await read("splitSignBytes", [BigInt(id)]);
+    return { ok: true, id, evmAddress: hex, signBytes: sb, tx: explorerTx(r.transactionHash) };
+  });
+}
+async function ownSign({ id, signature }) {
+  if (!reg.songs[id]) throw new Error("not a song registered here");
+  let sig = String(signature || "").trim();
+  sig = /^(0x)?[0-9a-fA-F]+$/.test(sig) ? "0x" + sig.replace(/^0x/, "") : hexOf(Buffer.from(sig, "base64"));
+  if ((sig.length - 2) / 2 !== 4627) throw new Error("expected a 4627-byte ML-DSA-87 signature");
+  return serial(async () => {
+    try { await pub.simulateContract({ address: ADDR, abi: ABI, functionName: "sign", args: [BigInt(id), 0n, sig, true], account: ada.account }); }
+    catch (e) { return { ok: false, reason: rawLog(e).slice(0, 160) }; }
+    const r = await writeAs(ada, "sign", [BigInt(id), 0n, sig, true]);
+    return { ok: true, live: songView(await read("songs", [BigInt(id)])).live, tx: explorerTx(r.transactionHash) };
+  });
+}
+async function licenseSong({ id }) {
+  const s = songView(await read("songs", [BigInt(id)]));
+  if (!s.live || s.frozen) throw new Error("not licensable");
+  return serial(async () => {
+    const r = await writeAs(blake, "license", [BigInt(id)], { gas: 400000n, value: parseEther("0.01") });
+    return { tx: explorerTx(r.transactionHash), paid: "0.01" };
+  });
+}
+
+// ------------------------------------------------------------------ sample royalties
+// Cara's "Lights Out" samples Midnight Oil and offers its writers 15% of every
+// payment. It goes live only when Cara has signed AND Ada and Blake have cleared it.
+cfg.samples = cfg.samples || {};
+async function sampleView(id) {
+  const s = songView(await read("songs", [BigInt(id)]));
+  const sm = await read("sampleOf", [BigInt(id)]);
+  const cleared = [Boolean(await read("sampleCleared", [BigInt(id), 0n])), Boolean(await read("sampleCleared", [BigInt(id), 1n]))];
+  const pv = await read("previewSplit", [BigInt(id), parseEther("0.1")]);
+  return { id, title: "Lights Out", parentId: Number(sm[0]), shareBps: Number(sm[1]), cleared, ...s,
+    preview: { paid: "0.1", toOriginal: eth(pv[0]), originalId: Number(pv[1]), toWriters: eth(pv[2]), ada: eth(pv[0] * 6000n / 10000n), blake: eth(pv[0] * 4000n / 10000n), cara: eth(pv[2]) } };
+}
+async function sampleRegister() {
+  return serial(async () => {
+    const r = await writeAs(ada, "registerSample", [FP.sample.audioHash, fpCommit(FP.sample.frames), [cfg.cara.addr], [10000], 1n, 1500], { gas: 800000n });
+    const id = Number(await read("songCount"));
+    const sb = await read("splitSignBytes", [BigInt(id)]);
+    const r2 = await writeAs(ada, "sign", [BigInt(id), 0n, hexOf(pqcSign(cara.u.pqc.secretKey, bytesOf(sb))), false]);
+    cfg.samples[id] = { at: Date.now() }; save();
+    return { id, txs: [explorerTx(r.transactionHash), explorerTx(r2.transactionHash)], ...(await sampleView(id)) };
+  });
+}
+async function sampleClear({ id, who }) {
+  if (!cfg.samples[id]) throw new Error("not a demo sample");
+  const i = Number(who); if (i !== 0 && i !== 1) throw new Error("who: 0 (Ada) or 1 (Blake)");
+  return serial(async () => {
+    const w = i === 0 ? ada : blake;
+    const cb = await read("clearSignBytes", [BigInt(id)]);
+    const r = await writeAs(ada, "clearSample", [BigInt(id), BigInt(i), hexOf(pqcSign(w.u.pqc.secretKey, bytesOf(cb))), false]);
+    return { tx: explorerTx(r.transactionHash), ...(await sampleView(id)) };
+  });
+}
+async function sampleLicense({ id }) {
+  if (!cfg.samples[id]) throw new Error("not a demo sample");
+  return serial(async () => {
+    const r = await writeAs(thief, "license", [BigInt(id)], { gas: 400000n, value: parseEther("0.1") });
+    return { tx: explorerTx(r.transactionHash), ...(await sampleView(id)) };
+  });
+}
+// a cleared sample contains the original's audio: it must not be "caught" as a copy
+async function sampleCatch({ id }) {
+  if (!cfg.samples[id]) throw new Error("not a demo sample");
+  try { await pub.simulateContract({ address: ADDR, abi: ABI, functionName: "challengeDirect", args: [BigInt(id), 1n, 0n, FP.sample.frames, FP.original.frames], account: ada.account }); return { refused: false }; }
+  catch (e) { return { refused: true, reason: (rawLog(e).match(/cleared sample of this song|no match|frozen/) || [rawLog(e).slice(0, 80)])[0] }; }
+}
+
 // ------------------------------------------------------------------ sealed deal terms (ML-KEM-1024)
 const WRITERS = () => [{ name: "Ada", w: ada, seed: cfg.kem.ada }, { name: "Blake", w: blake, seed: cfg.kem.blake }];
 async function kemKeys() {
@@ -218,6 +329,16 @@ const routes = {
   "POST /api/resolve": (b) => resolve(b),
   "POST /api/cowrite/start": (b) => cowriteStart(b),
   "POST /api/cowrite/sign": (b) => cowriteSign(b),
+  "GET /api/registry": () => registry(),
+  "POST /api/quote": (b) => quote(b),
+  "POST /api/own/register": (b) => ownRegister(b),
+  "POST /api/own/sign": (b) => ownSign(b),
+  "POST /api/license-song": (b) => licenseSong(b),
+  "POST /api/sample/register": () => sampleRegister(),
+  "POST /api/sample/clear": (b) => sampleClear(b),
+  "POST /api/sample/license": (b) => sampleLicense(b),
+  "POST /api/sample/catch": (b) => sampleCatch(b),
+  "GET /api/sample": (b, q) => cfg.samples[Number(q.get("id"))] ? sampleView(Number(q.get("id"))) : { error: "no such sample" },
   "GET /api/kem": () => kemKeys(),
   "POST /api/seal": (b) => sealPost(b),
   "POST /api/open": (b) => openSealed(b),
@@ -234,7 +355,7 @@ function limited(ip, key) {
   arr.push(now); hits.set(ip, arr); return arr.length > 40;
 }
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".mp4": "video/mp4", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".mp4": "video/mp4", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".wasm": "application/wasm", ".md": "text/plain; charset=utf-8" };
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const key = req.method + " " + url.pathname;
@@ -259,7 +380,7 @@ const server = http.createServer(async (req, res) => {
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",").pop().trim(); // nginx appends the real client last
   if (limited(ip, key)) return send(429, { error: "Easy — that's a lot of transactions from one visitor. Try again in a few minutes." });
   let body = {};
-  if (req.method === "POST") { const chunks = []; let n = 0; for await (const c of req) { n += c.length; if (n > 64 * 1024) return send(413, { error: "too large" }); chunks.push(c); } try { body = JSON.parse(Buffer.concat(chunks).toString() || "{}"); } catch {} }
+  if (req.method === "POST") { const chunks = []; let n = 0; for await (const c of req) { n += c.length; if (n > 256 * 1024) return send(413, { error: "too large" }); chunks.push(c); } try { body = JSON.parse(Buffer.concat(chunks).toString() || "{}"); } catch {} }
   try { send(200, await h(body, url.searchParams)); } catch (e) { console.error(key, e); send(500, { error: rawLog(e).slice(0, 220) }); }
 });
 
@@ -267,6 +388,7 @@ async function boot() {
   ada = await makeWriter(cfg.ada.mnemonic);
   blake = await makeWriter(cfg.blake.mnemonic);
   thief = await makeWriter(cfg.thief.mnemonic);
+  cara = await makeWriter(cfg.cara.mnemonic);
   attacks = makeAttacks({ ada, thief, ADDR, ABI });
   console.log("backend ready. contract", ADDR);
 }

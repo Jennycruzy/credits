@@ -5,13 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CREDITS — live demo</title>
 <meta name="description" content="Catch a stolen song copy by its sound and send its money back to the real writers — live on QoreChain Diana testnet.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
+<meta property="og:image" content="https://credits.38-49-216-59.sslip.io/img/credits-cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/credits-square.png">
 </head>
 <body>
 <div class="wrap">
   <nav class="nav">
     <div class="brand"><a href="/" style="text-decoration:none">CRE<b>DITS</b></a></div>
-    <div class="navlinks"><a href="#catch">Catch a copy</a><a href="#cowrite">Co-write</a><a href="#sealed">Sealed terms</a><a href="#attack">Try to break it</a></div>
+    <div class="navlinks"><a href="#check">Who owns it?</a><a href="#catch">Catch a copy</a><a href="#cowrite">Co-write</a><a href="#sample">Samples</a><a href="#sealed">Sealed terms</a><a href="#attack">Try to break it</a></div>
     <a class="cta" id="explorer" target="_blank" rel="noopener" href="#">Contract ↗</a>
   </nav>
 
@@ -34,6 +38,31 @@
   </section>
 
   <!-- catch -->
+  <!-- who owns this song? -->
+  <section class="sec" id="check">
+    <span class="tag">Who owns this song?</span>
+    <h2>Drop any song. Find its owner.</h2>
+    <p class="muted">Your browser fingerprints the file with Chromaprint (compiled to WebAssembly) — the audio never leaves your device — and compares it with every song registered on CREDITS, by the contract's own rule. If nobody owns it, you can register it as yours.</p>
+    <label class="drop" id="drop"><input type="file" id="file" accept="audio/*"><span class="dt">Drop an audio file here, or <u>choose one</u></span><span class="k">MP3, M4A, WAV, OGG, FLAC · the first 2 minutes are used</span></label>
+    <div class="row" style="margin-top:12px;align-items:center"><span class="k">or try:</span>
+      <button class="btn sm ghost" data-sample="/audio/copy-reupload.m4a" data-name="re-upload.m4a">the thief's re-upload</button>
+      <button class="btn sm ghost" data-sample="/audio/copy-pitched.mp3" data-name="pitched.mp3">the pitched copy</button>
+      <button class="btn sm ghost" data-sample="/audio/paper-lanterns.mp3" data-name="paper-lanterns.mp3">an unregistered song</button>
+    </div>
+    <div class="card" id="ck-out" style="display:none;margin-top:18px"></div>
+    <div class="card" id="own" style="display:none;margin-top:16px">
+      <h3>Register it as yours</h3>
+      <p>Signed with your own ML-DSA-87 key in QoreX; the contract fetches your registered key from the chain and verifies it. You pay no gas.</p>
+      <div class="row" style="margin-top:14px;align-items:center"><input id="own-title" class="inp" maxlength="80" placeholder="Song title"></div>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div style="flex:1">Connect QoreX (testnet) <span class="k" id="own-addr"></span></div><button class="btn sm" id="own-connect">Connect</button></div>
+        <div class="step"><span class="n">2</span><div style="flex:1">Register the fingerprint and file hash on-chain</div><button class="btn sm" id="own-reg" disabled>Register</button></div>
+        <div class="step"><span class="n">3</span><div style="flex:1">Sign it in QoreX — it goes live, and copies of it can be caught</div><button class="btn sm" id="own-sign" disabled>Sign</button></div>
+      </div>
+      <div class="k" id="own-msg" style="margin-top:12px"></div>
+    </div>
+  </section>
+
   <section class="sec" id="catch">
     <span class="tag">Catch it by its sound</span>
     <h2>Play the thief. Then watch the money come back.</h2>
@@ -91,6 +120,27 @@
     </div>
   </section>
 
+  <!-- sample royalties -->
+  <section class="sec" id="sample">
+    <span class="tag">Sample royalties · cleared with post-quantum signatures</span>
+    <h2>Sample a song. Its writers get paid on every play.</h2>
+    <p class="muted">Cara's new track “Lights Out” uses a loop from “Midnight Oil” and offers its writers 15%. It can't go live until Ada and Blake each clear the sample with their ML-DSA-87 key. After that, every payment splits itself — and a cleared sample can never be “caught” as a copy of the song it samples.</p>
+    <div class="card">
+      <div class="songcard"><div style="flex:1;min-width:0"><div style="font-size:19px;font-weight:600">“Lights Out” <span class="k" id="sm-id"></span> <span class="pill" id="sm-state">not registered</span></div>
+        <div class="writers">Cara · 100% of what's left · samples “Midnight Oil” at 15%</div></div></div>
+      <audio controls preload="none" src="/audio/lights-out.mp3"></audio>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div style="flex:1">Cara registers the sample and signs her split sheet</div><button class="btn sm" data-sm="register">Register</button></div>
+        <div class="step"><span class="n">2</span><div style="flex:1">Ada clears the sample (ML-DSA-87) <span class="k" id="sm-c0"></span></div><button class="btn sm" data-sm="clear0" disabled>Ada clears</button></div>
+        <div class="step"><span class="n">3</span><div style="flex:1">Blake clears it — now it goes live <span class="k" id="sm-c1"></span></div><button class="btn sm" data-sm="clear1" disabled>Blake clears</button></div>
+        <div class="step"><span class="n">4</span><div style="flex:1">A fan pays 0.1 QOR for “Lights Out”</div><button class="btn sm" data-sm="license" disabled>Pay</button></div>
+        <div class="step"><span class="n">5</span><div style="flex:1">Try to “catch” it as a copy of Midnight Oil</div><button class="btn sm ghost" data-sm="catch" disabled>Try</button></div>
+      </div>
+      <div id="sm-split" style="display:none;margin-top:14px"></div>
+      <div class="k" id="sm-msg" style="margin-top:10px"></div>
+    </div>
+  </section>
+
   <!-- sealed terms -->
   <section class="sec" id="sealed">
     <span class="tag">ML-KEM-1024 · sealed in your browser</span>
@@ -118,6 +168,8 @@
 </div>
 
 <script type="module">
+import { fingerprint, bestMatch } from "/js/fingerprint.js";
+import { keccak_256 } from "https://cdn.jsdelivr.net/npm/@noble/hashes@1.8.0/sha3.js/+esm";
 import { ml_kem1024 } from "https://cdn.jsdelivr.net/npm/@noble/post-quantum@0.4.1/ml-kem.js/+esm";
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -280,6 +332,109 @@ async function attack(id) {
 }
 document.querySelectorAll("[data-atk]").forEach(b => b.addEventListener("click", () => attack(b.dataset.atk)));
 $("#run-all").addEventListener("click", async () => { $("#run-all").disabled = true; for (const [id] of ATTACKS) await attack(id); $("#run-all").disabled = false; });
+
+// ---- who owns this song?
+const hexU8 = u8 => "0x" + [...u8].map(b => b.toString(16).padStart(2, "0")).join("");
+function fpCommitOf(frames) { const b = new Uint8Array(frames.length * 32); frames.forEach((v, i) => { const o = i * 32 + 28; b[o] = v >>> 24 & 255; b[o + 1] = v >>> 16 & 255; b[o + 2] = v >>> 8 & 255; b[o + 3] = v & 255; }); return hexU8(keccak_256(b)); }
+let lastFile = null;
+async function check(ab, name) {
+  const out = $("#ck-out"); out.style.display = "block"; $("#own").style.display = "none";
+  out.innerHTML = `<span class="k">fingerprinting “${esc(name)}” in your browser…</span>`;
+  try {
+    const t0 = performance.now(); const fp = await fingerprint(ab); const ms = Math.round(performance.now() - t0);
+    lastFile = { name, frames: fp.frames, audioHash: hexU8(keccak_256(new Uint8Array(ab))) };
+    if (fp.frames.length < 64) { out.innerHTML = `<span class="no">Too short: ${fp.seconds.toFixed(1)} s. A match needs at least about 8 seconds of audio.</span>`; return; }
+    out.innerHTML = `<span class="k">fingerprinted ${fp.seconds.toFixed(0)} s in ${ms} ms · ${fp.frames.length} frames · comparing with the registry…</span>`;
+    const reg = await api("registry");
+    let best = null;
+    for (const s of reg.songs) { const m = bestMatch(fp.frames, s.frames); if (!best || m.bps < best.bps) best = { ...m, song: s }; }
+    const head = `<div class="k" style="margin-bottom:12px">fingerprinted ${fp.seconds.toFixed(0)} s in ${ms} ms in your browser · ${fp.frames.length} frames · compared with ${reg.songs.length} registered song${reg.songs.length === 1 ? "" : "s"}</div>`;
+    if (best && best.bps < 3000) {
+      const s = best.song;
+      const commitOk = fpCommitOf(s.frames) === s.fpCommit.toLowerCase();
+      const q = await api("quote", { frames: fp.frames, songId: s.id, offset: best.offset });
+      const when = s.liveAt ? "live since " + new Date(s.liveAt * 1000).toUTCString().replace(" GMT", " UTC") : "not live yet";
+      out.innerHTML = head + `<div class="songcard"><div><div style="font-size:19px;font-weight:600">This is “${esc(s.title)}” <span class="k">#${s.id}</span></div>
+        <div class="writers">${s.writers.map(w => `${esc(w.name.length > 20 ? w.name.slice(0, 12) + "…" : w.name)} · ${(w.share / 100).toFixed(0)}% · <span class="mono">${w.addr.slice(0, 10)}…</span>`).join("<br>")}</div></div>
+        <div style="text-align:right"><span class="pill live">owner found</span><div class="k" style="margin-top:8px">signed with ML-DSA-87</div><div class="k">${esc(when)}</div></div></div>
+        <table style="margin-top:14px"><tr><td>bit errors vs the registered fingerprint</td><td class="mono" style="color:var(--ink);text-align:right">${(best.bps / 100).toFixed(2)}% at offset ${best.offset}</td></tr>
+        <tr><td>the contract's own verdict (quoteBer, live eth_call)</td><td class="${q.match ? "y" : "no"}" style="text-align:right">${q.error ? esc(q.error) : q.bps + " bps · " + (q.match ? "MATCH" : "no match")}</td></tr>
+        <tr><td>registered fingerprint == on-chain fpCommit (keccak, checked in your browser)</td><td class="${commitOk ? "y" : "no"}" style="text-align:right">${commitOk ? "✓ equal" : "✗ differs"}</td></tr></table>
+        <div class="row" style="margin-top:14px;align-items:center"><button class="btn" id="ck-lic">License it — 0.01 QOR to its writers</button><span class="k">paid from the demo's listener account; the split happens on-chain</span></div><div class="k" id="ck-lic-out" style="margin-top:10px"></div>`;
+      $("#ck-lic").onclick = async (e) => { e.target.disabled = true; $("#ck-lic-out").textContent = "paying…"; const r = await api("license-song", { id: s.id }); $("#ck-lic-out").innerHTML = r.error ? `<span class="no">${esc(r.error)}</span>` : `<span class="ok">✓ paid ${r.paid} QOR — ${s.liveAt && Date.now() / 1000 - s.liveAt < 72 * 3600 ? "held in escrow for this registration's first 72 hours, then split to the writers" : "split to the writers"}.</span>` + link(r.tx); };
+    } else {
+      const near = best ? ` Closest: “${esc(best.song.title)}” at ${(best.bps / 100).toFixed(1)}% — under 30% means the same recording.` : "";
+      const pitchy = best && best.bps < 4600 ? ` <span class="warn">If this is a pitched or sped-up copy, its own fingerprint won't match — that's what the bonded challenge below is for.</span>` : "";
+      out.innerHTML = head + `<div style="font-size:18px;font-weight:600">No registered song matches.</div><div class="k" style="margin-top:6px">${near}${pitchy}</div>`;
+      $("#own").style.display = "block"; $("#own-title").value = name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ");
+    }
+  } catch (e) { out.innerHTML = `<span class="no">Could not read that file: ${esc(e.message || e)}</span>`; }
+}
+$("#file").addEventListener("change", async e => { const f = e.target.files[0]; if (f) check(await f.arrayBuffer(), f.name); });
+const drop = $("#drop");
+["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", async e => { const f = e.dataTransfer.files[0]; if (f) check(await f.arrayBuffer(), f.name); });
+document.querySelectorAll("[data-sample]").forEach(b => b.addEventListener("click", async () => check(await (await fetch(b.dataset.sample)).arrayBuffer(), b.dataset.name)));
+
+// ---- register your own song
+let own = {};
+$("#own-connect").addEventListener("click", async () => {
+  const q = window.qorex?.native, msg = $("#own-msg");
+  if (!q) { msg.innerHTML = 'QoreX is not installed in this browser. Install it, switch to <b>testnet</b> and register your post-quantum key — then reload this page.'; return; }
+  try { await q.enable(CHAIN); const k = await q.getKey(CHAIN); own.address = k.bech32Address; $("#own-addr").innerHTML = `· <span class="mono">${esc(own.address)}</span>`; $("#own-reg").disabled = false; msg.textContent = "connected."; }
+  catch (e) { msg.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; }
+});
+$("#own-reg").addEventListener("click", async () => {
+  const msg = $("#own-msg"); $("#own-reg").disabled = true; msg.textContent = "checking your key on-chain and registering…";
+  const r = await api("own/register", { address: own.address, title: $("#own-title").value, audioHash: lastFile.audioHash, frames: lastFile.frames });
+  if (r.error || !r.ok) { msg.innerHTML = '<span class="no">' + esc(r.error || r.reason) + "</span>"; $("#own-reg").disabled = false; return; }
+  own = { ...own, ...r }; msg.innerHTML = `Registered as song #${r.id}: you 100% (<span class="mono">${r.evmAddress.slice(0, 10)}…</span>). File hash and fingerprint commitment are on-chain.` + link(r.tx); $("#own-sign").disabled = false;
+});
+$("#own-sign").addEventListener("click", async () => {
+  const msg = $("#own-msg"); $("#own-sign").disabled = true;
+  try {
+    const bytes = Uint8Array.from(own.signBytes.slice(2).match(/../g).map(h => parseInt(h, 16)));
+    msg.textContent = "approve the signature in QoreX…";
+    const res = await window.qorex.native.signArbitrary(CHAIN, own.address, bytes);
+    const pq = res?.pq?.signature || res?.signature?.pq?.signature; if (!pq) throw new Error("QoreX did not return a post-quantum signature");
+    const r = await api("own/sign", { id: own.id, signature: pq }); if (r.error || !r.ok) throw new Error(r.error || r.reason);
+    msg.innerHTML = `<span class="ok">✓ Verified on-chain with your key — song #${own.id} is ${r.live ? "LIVE" : "signed"}. Drop a copy of it above and its owner will be found.</span>` + link(r.tx);
+  } catch (e) { msg.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; $("#own-sign").disabled = false; }
+});
+
+// ---- sample royalties
+let smId = (() => { try { return Number(sessionStorage.getItem("credits-sample")) || null; } catch { return null; } })();
+function smRender(v) {
+  if (!v || v.error) return;
+  $("#sm-id").textContent = "#" + v.id;
+  const st = $("#sm-state"); st.textContent = v.live ? "live" : "waiting for clearance"; st.className = "pill " + (v.live ? "live" : "esc");
+  $("#sm-c0").textContent = v.cleared[0] ? "· ✓ cleared" : ""; $("#sm-c1").textContent = v.cleared[1] ? "· ✓ cleared" : "";
+  const b = n => document.querySelector(`[data-sm="${n}"]`);
+  b("clear0").disabled = v.cleared[0]; b("clear1").disabled = v.cleared[1] || !v.cleared[0];
+  b("license").disabled = !v.live; b("catch").disabled = !v.live;
+  if (v.live) { const p = v.preview; $("#sm-split").style.display = "block";
+    $("#sm-split").innerHTML = `<table><tr><td>every ${p.paid} QOR paid for “Lights Out” splits as (contract's previewSplit)</td><td></td></tr>
+      <tr><td>→ Ada · Midnight Oil 60% of the 15% sample share</td><td class="mono" style="text-align:right;color:var(--ink)">${p.ada} QOR</td></tr>
+      <tr><td>→ Blake · Midnight Oil 40% of the 15% sample share</td><td class="mono" style="text-align:right;color:var(--ink)">${p.blake} QOR</td></tr>
+      <tr><td>→ Cara · the rest</td><td class="mono" style="text-align:right;color:var(--ink)">${p.cara} QOR</td></tr>
+      <tr><td>held in escrow right now (a new song's first 72 hours)</td><td class="mono" style="text-align:right">${v.escrow} QOR</td></tr></table>`; }
+}
+if (smId) api("sample?id=" + smId).then(v => v.error ? (smId = null) : smRender(v));
+document.querySelectorAll("[data-sm]").forEach(b => b.addEventListener("click", async () => {
+  const a = b.dataset.sm, msg = $("#sm-msg"); b.disabled = true;
+  msg.textContent = { register: "registering and signing…", clear0: "Ada signs the clearance…", clear1: "Blake signs the clearance…", license: "paying…", catch: "asking the contract…" }[a];
+  let r;
+  if (a === "register") { r = await api("sample/register", {}); if (!r.error) { smId = r.id; try { sessionStorage.setItem("credits-sample", r.id); } catch {} } }
+  else if (a.startsWith("clear")) r = await api("sample/clear", { id: smId, who: a === "clear0" ? 0 : 1 });
+  else if (a === "license") r = await api("sample/license", { id: smId });
+  else r = await api("sample/catch", { id: smId });
+  if (r.error) { msg.innerHTML = '<span class="no">' + esc(r.error) + "</span>"; b.disabled = false; return; }
+  if (a === "catch") { msg.innerHTML = r.refused ? `<span class="ok">✓ refused by the contract: “${esc(r.reason)}”</span> — a cleared sample is the deal, not theft.` : '<span class="no">⚠ not refused</span>'; b.disabled = false; return; }
+  smRender(r);
+  msg.innerHTML = { register: "Registered and signed by Cara. Not live yet — the original's writers haven't cleared it.", clear0: "Ada cleared it with her ML-DSA-87 key. Still waiting for Blake.", clear1: "Blake cleared it. “Lights Out” is live.", license: "Paid. The contract splits it as shown." }[a] + link(r.tx || (r.txs || [])[0]);
+  if (a === "register") b.disabled = false;
+}));
 
 load(); loadWindow();
 setInterval(() => { if (last?.copies?.some(c => c.challenge && !c.frozen)) load(); }, 5000);
