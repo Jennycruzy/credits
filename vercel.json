@@ -1,7 +1,7 @@
 {
   "framework": null,
   "installCommand": "echo no install needed",
-  "buildCommand": "echo static site served from web/public",
+  "buildCommand": "mkdir -p web/public/app && cp web/public/app.html web/public/app/index.html",
   "outputDirectory": "web/public",
   "rewrites": [
     {
