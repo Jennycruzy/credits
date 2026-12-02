@@ -52,11 +52,11 @@
     <div class="card" id="ck-out" style="display:none;margin-top:18px"></div>
     <div class="card" id="own" style="display:none;margin-top:16px">
       <h3>Register it as yours</h3>
-      <p>Signed with your own ML-DSA-87 key in QoreX; the contract fetches your registered key from the chain and verifies it. You pay no gas.</p>
+      <p>Your own QoreX account sends it: each step is a native cross-VM call from your wallet into the contract, signed with your hybrid ML-DSA-87 key, so the contract sees you as the sender. The split sheet is signed with your ML-DSA-87 key, and the contract fetches your registered key from the chain to verify it. A few thousandths of a testnet QOR in gas.</p>
       <div class="row" style="margin-top:14px;align-items:center"><input id="own-title" class="inp" maxlength="80" placeholder="Song title"></div>
       <div class="steps">
         <div class="step"><span class="n">1</span><div style="flex:1">Connect QoreX (testnet) <span class="k" id="own-addr"></span></div><button class="btn sm" id="own-connect">Connect</button></div>
-        <div class="step"><span class="n">2</span><div style="flex:1">Register the fingerprint and file hash on-chain</div><button class="btn sm" id="own-reg" disabled>Register</button></div>
+        <div class="step"><span class="n">2</span><div style="flex:1">Your wallet registers the fingerprint and file hash on-chain</div><button class="btn sm" id="own-reg" disabled>Register</button></div>
         <div class="step"><span class="n">3</span><div style="flex:1">Sign it in QoreX: it goes live, and copies of it can be caught</div><button class="btn sm" id="own-sign" disabled>Sign</button></div>
       </div>
       <div class="k" id="own-msg" style="margin-top:12px"></div>
@@ -109,7 +109,7 @@
 
     <div class="card" style="margin-top:22px">
       <h3>Sign a real split sheet with your wallet</h3>
-      <p>You and Ada, 50/50, on the track “Paper Lanterns”. QoreX signs it with your ML-DSA-87 key; the contract fetches your registered key from the chain and verifies it with <span class="mono">pqcVerify</span>. You pay no gas: anyone may relay a signature, only your key can make one.</p>
+      <p>You and Ada, 50/50, on the track “Paper Lanterns”. QoreX signs it with your ML-DSA-87 key; the contract fetches your registered key from the chain and verifies it with <span class="mono">pqcVerify</span>. Your own wallet sends it, as a native cross-VM call into the contract, so the contract sees you as the sender.</p>
       <audio controls preload="none" src="/audio/paper-lanterns.mp3"></audio>
       <div class="steps">
         <div class="step"><span class="n">1</span><div style="flex:1">Connect QoreX (testnet) <span class="k" id="cw-addr"></span></div><button class="btn sm" id="cw-connect">Connect</button></div>
@@ -276,11 +276,19 @@ $("#cw-sign").addEventListener("click", async () => {
     const res = await window.qorex.native.signArbitrary(CHAIN, cw.address, bytes);
     const pq = res?.pq?.signature || res?.signature?.pq?.signature;
     if (!pq) throw new Error("QoreX did not return a post-quantum signature");
-    out.textContent = "relaying your ML-DSA-87 signature to the contract…";
-    const r = await api("cowrite/sign", { id: cw.id, signature: pq });
-    if (r.error || !r.ok) throw new Error(r.error || r.reason);
-    out.innerHTML = `<span class="ok">✓ Verified on-chain with your registered key: song #${cw.id} is ${r.live ? "LIVE" : "signed"}.</span>` + link(r.tx);
-  } catch (e) { out.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; $("#cw-sign").disabled = false; }
+    cw.pq = pq;
+    out.textContent = "now approve the “Cross-VM call” that sends your signature to the contract…";
+    const h = await walletSend(await api("wallet/prepare", { address: cw.address, action: "sign", id: cw.id, signature: pq }));
+    let s = {}; for (let i = 0; i < 8 && !s.live; i++) { await sleepMs(2000); s = await api("song/status", { id: cw.id }); }
+    out.innerHTML = `<span class="ok">✓ Sent by your own wallet and verified on-chain with your registered key: song #${cw.id} is ${s.live ? "LIVE" : "signed"}.</span>` + nlink(h) + `<div class="k" id="cw-bal" style="margin-top:10px"></div>`;
+    walletBalanceRow(cw.address, $("#cw-bal"));
+  } catch (e) {
+    out.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; $("#cw-sign").disabled = false;
+    if (cw.pq) relayOffer(out, "Let the demo server send my signature", async () => {
+      const r = await api("cowrite/sign", { id: cw.id, signature: cw.pq });
+      out.innerHTML = r.ok ? `<span class="ok">✓ Verified on-chain with your registered key (relayed): song #${cw.id} is ${r.live ? "LIVE" : "signed"}.</span>` + link(r.tx) : '<span class="no">' + esc(r.error || r.reason) + "</span>";
+    });
+  }
 });
 
 // ---- sealed terms (ML-KEM-1024 + AES-256-GCM, in this browser)
@@ -386,11 +394,51 @@ $("#own-connect").addEventListener("click", async () => {
   try { await q.enable(CHAIN); const k = await q.getKey(CHAIN); own.address = k.bech32Address; $("#own-addr").innerHTML = `· <span class="mono">${esc(own.address)}</span>`; $("#own-reg").disabled = false; msg.textContent = "connected."; }
   catch (e) { msg.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; }
 });
-$("#own-reg").addEventListener("click", async () => {
-  const msg = $("#own-msg"); $("#own-reg").disabled = true; msg.textContent = "checking your key on-chain and registering…";
+// Your own QoreX wallet sends each contract call as a native "Cross-VM call"
+// into the EVM: the contract sees your own address as the sender.
+async function walletSend(prep) {
+  if (!prep || !prep.ok) throw new Error((prep && (prep.reason || prep.error)) || "could not prepare the call");
+  const res = await window.qorex.native.signAndBroadcast({ chainId: CHAIN, messages: [{ typeUrl: prep.typeUrl, value: Uint8Array.from(prep.value) }] });
+  if (res && res.code) throw new Error("the chain refused it: " + (res.rawLog || res.log || res.code));
+  return res?.txHash || res?.transactionHash || res?.hash || "";
+}
+const nlink = (h) => h ? link("https://testnet.qorescan.com/tx/" + h) : "";
+const sleepMs = (ms) => new Promise(r => setTimeout(r, ms));
+function relayOffer(el, label, fn) {
+  const b = document.createElement("button"); b.className = "btn sm ghost"; b.style.marginLeft = "8px"; b.textContent = label;
+  b.onclick = () => { b.remove(); fn(); }; el.appendChild(b);
+}
+async function walletBalanceRow(address, el) {
+  const b = await api("wallet/balance", { address });
+  if (b.error) return;
+  el.innerHTML = `Your royalties held in CREDITS: <b>${b.balance} QOR</b> · your wallet: ${b.wallet} QOR <button class="btn sm" id="${el.id}-w" ${Number(b.balance) > 0 ? "" : "disabled"}>Withdraw to your wallet</button>`;
+  $(`#${el.id}-w`).onclick = async (e) => {
+    e.target.disabled = true; el.querySelector(".k")?.remove();
+    try { const h = await walletSend(await api("wallet/prepare", { address, action: "withdraw" })); await sleepMs(3000); await walletBalanceRow(address, el); el.insertAdjacentHTML("beforeend", `<div class="k"><span class="ok">✓ withdrawn by your own wallet</span>${nlink(h)}</div>`); }
+    catch (err) { el.insertAdjacentHTML("beforeend", `<div class="k"><span class="no">${esc(err.message || err)}</span></div>`); e.target.disabled = false; }
+  };
+}
+async function relayRegister() {
+  const msg = $("#own-msg"); msg.textContent = "the demo server is registering it for you…";
   const r = await api("own/register", { address: own.address, title: $("#own-title").value, audioHash: lastFile.audioHash, frames: lastFile.frames });
   if (r.error || !r.ok) { msg.innerHTML = '<span class="no">' + esc(r.error || r.reason) + "</span>"; $("#own-reg").disabled = false; return; }
-  own = { ...own, ...r }; msg.innerHTML = `Registered as song #${r.id}: you 100% (<span class="mono">${r.evmAddress.slice(0, 10)}…</span>). File hash and fingerprint commitment are on-chain.` + link(r.tx); $("#own-sign").disabled = false;
+  own = { ...own, ...r, relayed: true }; msg.innerHTML = `Registered as song #${r.id} (relayed by the demo server): you 100% (<span class="mono">${r.evmAddress.slice(0, 10)}…</span>).` + link(r.tx); $("#own-sign").disabled = false;
+}
+$("#own-reg").addEventListener("click", async () => {
+  const msg = $("#own-msg"); $("#own-reg").disabled = true; msg.textContent = "checking your key on-chain and preparing the registration…";
+  try {
+    const prep = await api("wallet/prepare", { address: own.address, action: "register", audioHash: lastFile.audioHash, frames: lastFile.frames });
+    if (!prep.ok) throw new Error(prep.reason || prep.error);
+    msg.textContent = "approve the “Cross-VM call” in QoreX: your own account registers the song…";
+    const h = await walletSend(prep);
+    msg.textContent = "sent from your wallet; finding your song on-chain…";
+    let r = {}; for (let i = 0; i < 10 && !r.ok; i++) { await sleepMs(2000); r = await api("wallet/registered", { address: own.address, title: $("#own-title").value, audioHash: lastFile.audioHash, frames: lastFile.frames }); }
+    if (!r.ok) throw new Error("sent, but the song is not on-chain yet; try again in a moment");
+    own = { ...own, ...r }; msg.innerHTML = `<span class="ok">✓ Registered by your own wallet as song #${r.id}</span>: you 100% (<span class="mono">${r.evmAddress.slice(0, 10)}…</span>). File hash and fingerprint commitment are on-chain.` + nlink(h); $("#own-sign").disabled = false;
+  } catch (e) {
+    msg.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; $("#own-reg").disabled = false;
+    if (!/no registered|refuse it/i.test(String(e.message))) relayOffer(msg, "Let the demo server send it", relayRegister);
+  }
 });
 $("#own-sign").addEventListener("click", async () => {
   const msg = $("#own-msg"); $("#own-sign").disabled = true;
@@ -399,9 +447,19 @@ $("#own-sign").addEventListener("click", async () => {
     msg.textContent = "approve the signature in QoreX…";
     const res = await window.qorex.native.signArbitrary(CHAIN, own.address, bytes);
     const pq = res?.pq?.signature || res?.signature?.pq?.signature; if (!pq) throw new Error("QoreX did not return a post-quantum signature");
-    const r = await api("own/sign", { id: own.id, signature: pq }); if (r.error || !r.ok) throw new Error(r.error || r.reason);
-    msg.innerHTML = `<span class="ok">✓ Verified on-chain with your key: song #${own.id} is ${r.live ? "LIVE" : "signed"}. Drop a copy of it above and its owner will be found.</span>` + link(r.tx);
-  } catch (e) { msg.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; $("#own-sign").disabled = false; }
+    own.pq = pq;
+    msg.textContent = "now approve the “Cross-VM call” that sends your signature to the contract…";
+    const h = await walletSend(await api("wallet/prepare", { address: own.address, action: "sign", id: own.id, signature: pq }));
+    let s = {}; for (let i = 0; i < 8 && !s.live; i++) { await sleepMs(2000); s = await api("song/status", { id: own.id }); }
+    msg.innerHTML = `<span class="ok">✓ Sent by your own wallet and verified on-chain with your key: song #${own.id} is ${s.live ? "LIVE" : "signed"}. Drop a copy of it above and its owner will be found.</span>` + nlink(h) + `<div class="k" id="own-bal" style="margin-top:10px"></div>`;
+    walletBalanceRow(own.address, $("#own-bal"));
+  } catch (e) {
+    msg.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; $("#own-sign").disabled = false;
+    if (own.pq) relayOffer(msg, "Let the demo server send my signature", async () => {
+      const r = await api("own/sign", { id: own.id, signature: own.pq });
+      msg.innerHTML = r.ok ? `<span class="ok">✓ Verified on-chain with your key (relayed): song #${own.id} is ${r.live ? "LIVE" : "signed"}.</span>` + link(r.tx) : '<span class="no">' + esc(r.error || r.reason) + "</span>";
+    });
+  }
 });
 
 // ---- sample royalties
