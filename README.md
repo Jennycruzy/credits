@@ -1,5 +1,7 @@
 # CREDITS
 
+[![Built on QoreChain](https://build.qorechain.io/badge/credits.svg)](https://build.qorechain.io/p/credits)
+
 **Catch a stolen song by its sound. Post-quantum song ownership on QoreChain.**
 
 Co-writers sign who owns a song with post-quantum keys. When someone uploads a copy (re-encoded, trimmed, even re-pitched), the contract recognises the recording itself, freezes the copy and sends the money it earned back to the real writers. Every catch also writes a receipt from the EVM into CosmWasm through QoreChain's cross-VM bridge.
