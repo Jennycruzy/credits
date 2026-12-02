@@ -6,7 +6,17 @@ A thief stole $23 million in song royalties, and the real writers spent years pr
 
 - **Live demo:** https://credits.38-49-216-59.sslip.io
 - **Network:** QoreChain Diana testnet (EVM chain 9800)
+- **Demo video:** https://credits.38-49-216-59.sslip.io/credits-demo.mp4
 - **Contract:** [`0xb891da177a96a03cd91425e5c392212bc6dec996`](https://testnet.qorescan.com/address/0xb891da177a96a03cd91425e5c392212bc6dec996)
+
+### Testnet addresses (QoreChain Diana)
+
+| Role | qor1 address | EVM address |
+|---|---|---|
+| CreditsSplit contract | `qor1hzga59m6j6srekg5yhju8y3p90rdajvkul5t5y` | `0xb891da177a96a03cd91425e5c392212bc6dec996` |
+| Demo writer Ada | `qor1zmxjrcwqp6578r6pl0hvfkd0ejlg5hnsxkukwj` | `0x16cd21e1C00eA9e38f41fBeec4D9aFccBe8A5E70` |
+| Demo writer Blake | `qor1yl5hp5h4vaqfhpm7flqryz79y5jhu0arvnjzxn` | `0x27E970d2f567409B877e4Fc0320Bc525257E3fA3` |
+| Demo copier (registers the stolen copy) | `qor1e75vque59yn4thf7ugeumal4psv5h4mu5xkkw5` | `0xcFA8C07334292755DD3EE233cDf7f50C194bd77C` |
 
 ## Why this is real, not a mock-up
 
