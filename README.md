@@ -35,9 +35,10 @@ You do not have to trust this README. Each check below runs against the live tes
 
 | Time | Do this | What you will see |
 |---|---|---|
-| **~15 s** | `python3 judge.py` from a fresh clone (plain Python 3, no packages, no keys) | 9 sections ending in `ALL CHECKS PASSED`: the contract's fingerprint maths equals an independent matcher to the bit; the on-chain commitments are the real audio in this repo; on that audio the contract catches the re-upload (3.69%), misses the pitched copy on its own fingerprint (42.22%), catches the pitch-corrected one (3.00%) and never matches an unrelated song (39.63%); `pqcVerify` accepts a genuine ML-DSA-87 signature and rejects 8 forgeries; the demo writer's EVM window is scoped to this contract and the bridge; and the latest cross-VM receipt in CosmWasm traces back to the exact EVM transaction that froze the copy. |
+| **~15 s** | `python3 judge.py` from a fresh clone (plain Python 3, no packages, no keys) | 10 sections ending in `ALL CHECKS PASSED`: the contract's fingerprint maths equals an independent matcher to the bit; the on-chain commitments are the real audio in this repo; on that audio the contract catches the re-upload (3.69%), misses the pitched copy on its own fingerprint (42.22%), catches the pitch-corrected one (3.00%) and never matches an unrelated song (39.63%); `pqcVerify` accepts a genuine ML-DSA-87 signature and rejects 8 forgeries; the demo writer's EVM window is scoped to this contract and the bridge; and the latest cross-VM receipt in CosmWasm traces back to the exact EVM transaction that froze the copy; and a real user's own QoreX wallet (not a demo account) sent its signature into the contract as a native cross-VM call, which the chain verified, making song #22 live. |
 | **~25 s** | Open the [live demo](https://credits.38-49-216-59.sslip.io/app#catch), press **Register**, **Pay**, **Catch** on the re-upload card | A thief registers a re-upload, a fan pays for it, the contract matches the fingerprints at 3.69% and freezes it; the money lands in Ada's and Blake's balances, and a cross-VM receipt is written. Every step links to its transaction. |
 | **~5 s** | Read [receipt #164](https://api-testnet.qore.host/cosmwasm/wasm/v1/contract/qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8/smart/eyJyZWNlaXB0Ijp7ImlkIjoxNjR9fQ==) in the CosmWasm receipts contract | `credits1|caught|copy:14|of:1|ber_bps:369|evm_tx:0xa17c2bee…`, written by Ada's account from the EVM through `0x0901`. |
+| **~5 s** | Read [a real QoreX wallet's transaction](https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/A7468196A65357288DE030AA1FD8BA40152C331CB6C6992E0E7010D1FFF2C86E) | `/qorechain.crossvm.v1.MsgCrossVMCall` from `qor1gekdm…g3tjuh` into the CREDITS contract, events `pqc_hybrid_verify: verified` and `crossvm_response: executed`. That wallet co-signed song #22, “Paper Lanterns”, from the QoreX Chrome extension, with no relayer. |
 | **~60 s** | The [Try to break it](https://credits.38-49-216-59.sslip.io/app#attack) panel, or `cd web && npm ci && npm run attacks` | 7 live attacks on the post-quantum guarantees, all refused by the chain or the contract. |
 | **~2 s** | `forge test` | 46 contract tests pass, including a 256-run fuzz and a test for every audit finding. |
 | **~1 min** | [`docs/AUDIT.md`](docs/AUDIT.md) | Three QoreChain AI audit reports (draft, final, final on the QoreChain setting: quantum readiness **HYBRID**), each finding answered with a test. |
@@ -90,6 +91,18 @@ On 2026-12-02 from 14:29:54 to 14:34:15 UTC, [`web/live-run.mjs`](web/live-run.m
 | 14:34:12 | Attack | pay someone through the EVM window | **refused**: EVM transaction refused, window for qor1zmxjrcwqp6578r6pl0hvfkd0ejlg5hnsxkukwj does not admit this transac… |
 | 14:34:14 | Attack | spend over the window cap | **refused**: tried 0.80 QOR (the account holds 1.78) against a 0.30 QOR cap; window for qor1zmxjrcwqp6578r6pl0hvfkd0e… |
 | 14:34:15 | Attack | register a see-through ML-KEM key | **refused**: chain refused, code 251: the key's t_hat part is all zero, so anything encrypted to it is readable by any… |
+
+### With a real wallet
+
+On 2026-12-02 at 21:50 UTC a fresh QoreX wallet (Chrome extension 0.4.6), created that evening and not one of the demo accounts, co-wrote “Paper Lanterns” with Ada from the live page:
+
+| UTC | What happened | Result |
+|---|---|---|
+| 21:48:54 | QoreX registers the wallet's ML-DSA-87 key with its first send | `MsgRegisterPQCKeyV2` |
+| 21:49:53 | Ada registers song #22, the wallet 50%, Ada 50%, and signs her half | the page finds the wallet's registered key on-chain (2,592 bytes) |
+| 21:50:24 | The wallet signs the split sheet in QoreX, then approves a “Cross-VM call” that sends the signature to the contract itself | [tx](https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/A7468196A65357288DE030AA1FD8BA40152C331CB6C6992E0E7010D1FFF2C86E) · hybrid signature verified · song #22 **live** |
+
+`judge.py` section 10 finds this transaction on its own and checks it against the contract.
 
 ## What it does
 
