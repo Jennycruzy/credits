@@ -1,0 +1,17 @@
+{
+  "account": "0x27E970d2f567409B877e4Fc0320Bc525257E3fA3",
+  "cosmos": "qor1yl5hp5h4vaqfhpm7flqryz79y5jhu0arvnjzxn",
+  "message": "credits: Blake verifies his own ML-DSA-87 signature on QoreChain",
+  "keyRegistered": true,
+  "signatureVerifies": true,
+  "pqcKeyStatus": {
+    "tx": "0x91cf1f802fd832e8c48441f83206c9ba36854380579183af98b4fde365195b9c",
+    "status": "success",
+    "block": 11173649
+  },
+  "pqcVerify": {
+    "tx": "0xe0848e2a792c50917fed6924426eb08201b64759b1592683f75e8d41c343c638",
+    "status": "success",
+    "block": 11173650
+  }
+}

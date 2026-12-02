@@ -221,5 +221,12 @@ if found:
     check(f"that wallet is writer {wi} of song #{sid}, has signed, and the song is live",
           "0x" + wr[24:64] == bech32_to_hex(sender).lower() and int(wr[128:192], 16) == 1 and int(sw[4], 16) != 0, f"payee {('0x' + wr[24:64])[:12]}...")
 
+print("\n(11) the Solidity PQC precompiles take transactions directly from a writer's post-quantum account:")
+BLAKE_EVM = "0x27e970d2f567409b877e4fc0320bc525257e3fa3"
+for name, h, pc in [("pqcKeyStatus (0x...0a02)", "0x91cf1f802fd832e8c48441f83206c9ba36854380579183af98b4fde365195b9c", "0x0000000000000000000000000000000000000a02"),
+                    ("pqcVerify (0x...0a01)", "0xe0848e2a792c50917fed6924426eb08201b64759b1592683f75e8d41c343c638", "0x0000000000000000000000000000000000000a01")]:
+    r = post(RPC, {"jsonrpc": "2.0", "id": 1, "method": "eth_getTransactionReceipt", "params": [h]}).get("result") or {}
+    check(f"Blake's transaction to {name} is on-chain and succeeded", r.get("status") == "0x1" and (r.get("to") or "").lower() == pc and (r.get("from") or "").lower() == BLAKE_EVM, f"block {int(r.get('blockNumber', '0x0'), 16)}")
+
 print(f"\n{'ALL CHECKS PASSED' if PASS else 'SOME CHECKS FAILED'}  ({time.time() - t0:.1f}s)")
 sys.exit(0 if PASS else 1)

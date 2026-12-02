@@ -13,6 +13,8 @@ Co-writers sign who owns a song with post-quantum keys. When someone uploads a c
 | **Demo video** | https://youtu.be/L0Gl2JfT0AI |
 | **Contract** (QoreChain Diana testnet, EVM chain 9800) | [`0x434f8699d537ee58e0ceccbca678faffd2c485ed`](https://testnet.qorescan.com/address/0x434f8699d537ee58e0ceccbca678faffd2c485ed) · `qor1gd8cdxw4xlh93cxwej72v786llfvfp0dnj3ef3` |
 | **Verify everything in ~15 seconds** | `python3 judge.py` (no keys, no packages) |
+| **Every on-chain proof on one page** | [`docs/PROOF.md`](docs/PROOF.md) |
+| **Built in public** | [Launch post on X](https://x.com/jennyoliver57/status/2128270267818610860) |
 
 ## What's at stake
 
@@ -37,11 +39,12 @@ You do not have to trust this README. Each check below runs against the live tes
 
 | Time | Do this | What you will see |
 |---|---|---|
-| **~15 s** | `python3 judge.py` from a fresh clone (plain Python 3, no packages, no keys) | 10 sections ending in `ALL CHECKS PASSED`: the contract's fingerprint maths equals an independent matcher to the bit; the on-chain commitments are the real audio in this repo; on that audio the contract catches the re-upload (3.69%), misses the pitched copy on its own fingerprint (42.22%), catches the pitch-corrected one (3.00%) and never matches an unrelated song (39.63%); `pqcVerify` accepts a genuine ML-DSA-87 signature and rejects 8 forgeries; the demo writer's EVM window is scoped to this contract and the bridge; and the latest cross-VM receipt in CosmWasm traces back to the exact EVM transaction that froze the copy; and a real user's own QoreX wallet (not a demo account) sent its signature into the contract as a native cross-VM call, which the chain verified, making song #22 live. |
+| **~15 s** | `python3 judge.py` from a fresh clone (plain Python 3, no packages, no keys) | 11 sections ending in `ALL CHECKS PASSED`: the contract's fingerprint maths equals an independent matcher to the bit; the on-chain commitments are the real audio in this repo; on that audio the contract catches the re-upload (3.69%), misses the pitched copy on its own fingerprint (42.22%), catches the pitch-corrected one (3.00%) and never matches an unrelated song (39.63%); `pqcVerify` accepts a genuine ML-DSA-87 signature and rejects 8 forgeries; the demo writer's EVM window is scoped to this contract and the bridge; and the latest cross-VM receipt in CosmWasm traces back to the exact EVM transaction that froze the copy; and a real user's own QoreX wallet (not a demo account) sent its signature into the contract as a native cross-VM call, which the chain verified, making song #22 live; and the writer Blake's own transactions to the `pqcKeyStatus` and `pqcVerify` precompiles are on-chain and succeeded. |
 | **~25 s** | Open the [live demo](https://credits.38-49-216-59.sslip.io/app#catch), press **Register**, **Pay**, **Catch** on the re-upload card | A thief registers a re-upload, a fan pays for it, the contract matches the fingerprints at 3.69% and freezes it; the money lands in Ada's and Blake's balances, and a cross-VM receipt is written. Every step links to its transaction. |
 | **~5 s** | Read [receipt #164](https://api-testnet.qore.host/cosmwasm/wasm/v1/contract/qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8/smart/eyJyZWNlaXB0Ijp7ImlkIjoxNjR9fQ==) in the CosmWasm receipts contract | `credits1|caught|copy:14|of:1|ber_bps:369|evm_tx:0xa17c2bee…`, written by Ada's account from the EVM through `0x0901`. |
 | **~5 s** | Read [a real QoreX wallet's transaction](https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/A7468196A65357288DE030AA1FD8BA40152C331CB6C6992E0E7010D1FFF2C86E) | `/qorechain.crossvm.v1.MsgCrossVMCall` from `qor1gekdm…g3tjuh` into the CREDITS contract, events `pqc_hybrid_verify: verified` and `crossvm_response: executed`. That wallet co-signed song #22, “Paper Lanterns”, from the QoreX Chrome extension, with no relayer. |
 | **~60 s** | The [Try to break it](https://credits.38-49-216-59.sslip.io/app#attack) panel, or `cd web && npm ci && npm run attacks` | 7 live attacks on the post-quantum guarantees, all refused by the chain or the contract. |
+| **~2 s** | **~5 s** | Read Blake's transactions to [`pqcKeyStatus`](https://testnet.qorescan.com/tx/0x91cf1f802fd832e8c48441f83206c9ba36854380579183af98b4fde365195b9c) and [`pqcVerify`](https://testnet.qorescan.com/tx/0xe0848e2a792c50917fed6924426eb08201b64759b1592683f75e8d41c343c638) | Sent straight to `0x…0a02` and `0x…0a01` from his post-quantum account, through an EVM window scoped to just those two addresses; both succeeded. |
 | **~2 s** | `forge test` | 46 contract tests pass, including a 256-run fuzz and a test for every audit finding. |
 | **~1 min** | [`docs/AUDIT.md`](docs/AUDIT.md) | Three QoreChain AI audit reports (draft, final, final on the QoreChain setting: quantum readiness **HYBRID**), each finding answered with a test. |
 
@@ -106,6 +109,17 @@ On 2026-12-02 at 21:50 UTC a fresh QoreX wallet (Chrome extension 0.4.6), create
 
 `judge.py` section 10 finds this transaction on its own and checks it against the contract.
 
+### The PQC precompiles, called directly
+
+Inside the contract, every signature goes through `pqcVerify` and `pqcKeyStatus`. On 2026-12-02 the writer Blake also called both precompiles straight from his post-quantum account, through an EVM window scoped to exactly `0x…0a01` and `0x…0a02` ([`web/precompile-proof.mjs`](web/precompile-proof.mjs), record in [`results/precompile-proof.json`](results/precompile-proof.json)):
+
+| Block | Call | Result |
+|---|---|---|
+| 11173649 | `pqcKeyStatus(Blake)` | key registered · [tx](https://testnet.qorescan.com/tx/0x91cf1f802fd832e8c48441f83206c9ba36854380579183af98b4fde365195b9c) |
+| 11173650 | `pqcVerify(Blake's key, his ML-DSA-87 signature, the message)` | signature verifies · [tx](https://testnet.qorescan.com/tx/0xe0848e2a792c50917fed6924426eb08201b64759b1592683f75e8d41c343c638) |
+
+`judge.py` section 11 checks both receipts.
+
 ## What it does
 
 1. **Find the owner of any song.** Drop an audio file on the page. Your browser fingerprints it with Chromaprint compiled to WebAssembly (the same engine as `fpcalc`, bit-identical on the demo audio), so the file never leaves your device. It is compared with every registered song by the contract's own rule; the page shows the owner, the writers' shares and the contract's own verdict (`quoteBer`), and checks in your browser that the registered fingerprint is the one committed on-chain. One click licenses the song to its writers. If nobody owns it, **register it as yours** and sign with your QoreX wallet.
@@ -125,8 +139,8 @@ The demo audio is original music composed for this project ([`audio/compose.py`]
 
 | Feature | Where |
 |---|---|
-| `pqcVerify` precompile (ML-DSA-87) | every split-sheet signature, sample clearance and payout change: `CreditsSplit._requirePqAuth` |
-| `pqcKeyStatus` precompile | the contract reads each writer's registered, possession-proven key |
+| `pqcVerify` precompile (ML-DSA-87) | every split-sheet signature, sample clearance and payout change: `CreditsSplit._requirePqAuth`; also called directly by a writer's account ([tx](https://testnet.qorescan.com/tx/0xe0848e2a792c50917fed6924426eb08201b64759b1592683f75e8d41c343c638)) |
+| `pqcKeyStatus` precompile | the contract reads each writer's registered, possession-proven key; also called directly by a writer's account ([tx](https://testnet.qorescan.com/tx/0x91cf1f802fd832e8c48441f83206c9ba36854380579183af98b4fde365195b9c)) |
 | Scoped EVM window (`MsgOpenEVMWindow`, `allowedTargets` + value cap) | every EVM transaction the demo writers send is confined to this contract (and, for Ada, the cross-VM bridge): `web/lib.mjs ensureWindow` |
 | Hybrid ML-DSA-87 transactions + PQC key registration with proof of possession | `@qorechain/sdk` `EthNativeSigner`, `buildRegisterPqcKeyMsg` |
 | ML-KEM-1024 (`MsgRegisterKEMKey`) | sealed deal terms, sealed client-side |
