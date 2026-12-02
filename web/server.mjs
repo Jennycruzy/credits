@@ -440,7 +440,10 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const key = req.method + " " + url.pathname;
-  const send = (code, obj) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(obj)); };
+  // the page may also be served from another host (a static mirror), so the API answers any origin; it uses no cookies
+  const cors = url.pathname.startsWith("/api/") ? { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } : {};
+  if (req.method === "OPTIONS" && url.pathname.startsWith("/api/")) { res.writeHead(204, cors); return res.end(); }
+  const send = (code, obj) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(obj)); };
   const h = routes[key];
   if (!h) {
     if (req.method !== "GET" && req.method !== "HEAD") return send(405, { error: "method" });

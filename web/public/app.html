@@ -174,7 +174,10 @@ import { ml_kem1024 } from "https://cdn.jsdelivr.net/npm/@noble/post-quantum@0.4
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const link = (u, t = "tx ↗") => u ? ` <a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : "";
-const api = async (p, body) => { const r = await fetch("/api/" + p, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({ error: "bad response" })); if (!r.ok && !j.error) j.error = "HTTP " + r.status; return j; };
+// The chain-facing backend lives on one server; a copy of this page served from anywhere else calls it there.
+const BACKEND = "https://credits.38-49-216-59.sslip.io";
+const API_BASE = (location.origin === BACKEND || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) ? "/api/" : BACKEND + "/api/";
+const api = async (p, body) => { const r = await fetch(API_BASE + p, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({ error: "bad response" })); if (!r.ok && !j.error) j.error = "HTTP " + r.status; return j; };
 const logEl = $("#log");
 function log(m, cls) { logEl.innerHTML = (cls ? `<span class="${cls}">${m}</span>` : m) + "\n" + (logEl.innerHTML === "ready." ? "" : logEl.innerHTML); }
 
