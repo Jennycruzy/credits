@@ -29,7 +29,7 @@
         <li><a href="#attack">Try to break it.</a> Press <b>Run all seven</b>. Every attack on the post-quantum keys is refused by the chain or the contract.</li>
         <li><a href="#cowrite">With QoreX (optional).</a> Under <b>Co-write</b> press <b>Connect</b>, <b>Start</b>, <b>Sign</b>. Your own wallet signs and sends the transaction.</li>
       </ol>
-      <p style="margin-top:12px;font-size:14px">Every step links to its transaction. To check everything offline: <span class="mono">python3 judge.py</span> from the <a href="https://github.com/Jennycruzy/credits" target="_blank" rel="noopener">repo</a>.</p>
+      <p style="margin-top:12px;font-size:14px">Ada, Blake and the thief are demo accounts whose keys this page's server holds, so you can play every role; your own songs are signed and sent by your own QoreX wallet. Every step links to its transaction. To check everything offline: <span class="mono">python3 judge.py</span> from the <a href="https://github.com/Jennycruzy/credits" target="_blank" rel="noopener">repo</a>.</p>
     </div>
   </section>
 
@@ -109,7 +109,7 @@
       </div>
     </div>
     <div class="log" id="log">ready.</div>
-    <p class="k" style="margin-top:12px">The pitched-copy dispute window is 3 minutes of block time on this demo deployment (24 hours in production), so you can watch it close.</p>
+    <p class="k" style="margin-top:12px">The pitched-copy dispute window is set to 3 minutes of block time here so you can watch it close; it is a contract setting (24 hours for a full deployment).</p>
   </section>
 
   <!-- co-write -->
@@ -336,7 +336,7 @@ $("#seal-btn").addEventListener("click", async () => {
 $("#open-btn").addEventListener("click", async () => {
   const out = $("#seal-out");
   const r = await api("open", { hash: sealedHash });
-  out.innerHTML += r.error ? '<div class="no">' + esc(r.error) + "</div>" : `<div style="margin-top:12px"><span class="k">Opened with ${esc(r.writer)}'s ML-KEM secret key (on a real deployment it never leaves ${esc(r.writer)}'s device; for the demo writers, the demo server holds it):</span><div class="opened">${esc(r.text)}</div></div>`;
+  out.innerHTML += r.error ? '<div class="no">' + esc(r.error) + "</div>" : `<div style="margin-top:12px"><span class="k">Opened with ${esc(r.writer)}'s ML-KEM secret key (a writer's secret key stays on their own device; the demo writers' keys are held by this page's server so you can play every role):</span><div class="opened">${esc(r.text)}</div></div>`;
 });
 
 // ---- attacks
