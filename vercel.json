@@ -1,11 +1,20 @@
 {
   "framework": null,
-  "installCommand": "",
-  "buildCommand": "",
+  "installCommand": "echo no install needed",
+  "buildCommand": "echo static site served from web/public",
   "outputDirectory": "web/public",
   "rewrites": [
-    { "source": "/app", "destination": "/app.html" },
-    { "source": "/credits-demo.mp4", "destination": "https://credits.38-49-216-59.sslip.io/credits-demo.mp4" },
-    { "source": "/api/:path*", "destination": "https://credits.38-49-216-59.sslip.io/api/:path*" }
+    {
+      "source": "/app",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/credits-demo.mp4",
+      "destination": "https://credits.38-49-216-59.sslip.io/credits-demo.mp4"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://credits.38-49-216-59.sslip.io/api/:path*"
+    }
   ]
 }
