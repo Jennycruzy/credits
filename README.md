@@ -63,7 +63,7 @@ It re-derives every claim from the live contract over plain JSON-RPC: the on-cha
 | Forged ML-DSA-87 signatures accepted by the chain (differential fuzz) | **0 / 300** |
 | Live attacks the chain or contract refused | **7 / 7** |
 | Contract tests (incl. a 256-run fuzz) | **43 / 43** |
-| QoreChain AI audit (QCAI) | every finding covered by a test — [`docs/AUDIT.md`](docs/AUDIT.md) |
+| QoreChain AI audits (QCAI), draft and final | every finding covered by a test — [`docs/AUDIT.md`](docs/AUDIT.md) |
 
 ## What it does
 

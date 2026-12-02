@@ -5,6 +5,7 @@ CREDITS is audited with QoreChain's **Contract Auditor (QCAI)**: audit the draft
 | Stage | Contract | Report | Score |
 |---|---|---|---|
 | Draft | `src/CreditsSplit.sol` at commit `2d00b93` | [`audit/01-draft.pdf`](audit/01-draft.pdf) | 72 / 100, 6 findings |
+| Final | `src/CreditsSplit.sol` as deployed (with sample royalties) | [`audit/02-final.pdf`](audit/02-final.pdf) | 72 / 100, 5 findings |
 
 The final contract is deployed at `0x434f8699d537ee58e0ceccbca678faffd2c485ed`.
 
@@ -35,3 +36,18 @@ Reading the draft line by line turned up four issues the auditor did not report.
 ## Added after the draft audit
 
 **Sample royalties** (`registerSample`, `clearSample`, `previewSplit`) were built after the draft audit, so the final audit covers them. Tests: a sample goes live only after every writer of the original clears it with their own key; the share routes on every payment and on escrow release; share bounds; clearance rules; the signed bytes bind the sample terms; a cleared sample cannot be frozen as a copy of its original; and if the sampled song is later caught as a copy, the share follows the money to the real original.
+
+## Final audit and what we found
+
+The final audit ran on the deployed contract, including the sample-royalty functions added after the draft. It reported five findings. We checked each against the code; each is already handled, and each has a test:
+
+| # | Finding (QCAI) | Severity | What the code does | Test |
+|---|---|---|---|---|
+| 1 | Potential reentrancy in `withdraw()` | High | The balance is zeroed before the send, and the `nonReentrant` lock is set before the body runs. A re-entrant call hits `require(_locked == 1)` and reverts. | `test_audit_withdraw_reentrancy_cannot_double_spend` |
+| 2 | Potential overflow in `_split()` | Medium | Solidity 0.8 reverts on overflow; shares total exactly 10000 bps and a sample share is capped at 5000 bps. | `testFuzz_audit_split_conserves_value` |
+| 3 | Missing access control on `finalizeDisputed()` | Medium | The first line is `require(msg.sender == arbiter, "not arbiter")`. | `test_audit_finalize_only_arbiter` |
+| 4 | Unbounded loop in `_maybeLive()` | Low | `_maybeLive()` has no loop: it compares the signed and cleared counters with the writer counts. Writers per song are capped at 16. | `test_audit_writer_count_capped` |
+| 5 | Front-running in the challenge functions | Info | A challenge pays the challenger nothing: a caught copy's money goes only to the original's writers, and a Tier-B bond is only returned. | `test_audit_frontrun_challenge_pays_only_real_writers` |
+
+Both reports are kept unedited in [`audit/`](audit/).
+
