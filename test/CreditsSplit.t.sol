@@ -353,6 +353,227 @@ contract CreditsSplitTest is Test {
         credits.requestPayeeChange(id, 0, b2, hex"5151", false);
     }
 
+    // ---- QCAI audit findings: each one covered by a test ----
+
+    function test_audit_withdraw_reentrancy_cannot_double_spend() public {
+        ReentrantPayee evil = new ReentrantPayee(credits);
+        uint256 id = _registerWith(address(evil), bob);
+        vm.warp(block.timestamp + 73 hours);
+        vm.prank(payer);
+        credits.license{value: 10 ether}(id); // evil earns 6, bob 4
+        uint256 held = address(credits).balance;
+        evil.attack();
+        assertEq(address(evil).balance, 6 ether, "paid exactly once");
+        assertEq(evil.reentryFailed(), true, "the re-entrant call was refused");
+        assertEq(credits.balance(address(evil)), 0);
+        assertEq(address(credits).balance, held - 6 ether, "bob's 4 untouched");
+    }
+
+    function test_audit_failed_send_keeps_balance() public {
+        RejectingPayee rej = new RejectingPayee(credits);
+        uint256 id = _registerWith(address(rej), bob);
+        vm.warp(block.timestamp + 73 hours);
+        vm.prank(payer);
+        credits.license{value: 10 ether}(id);
+        vm.expectRevert("send failed");
+        rej.pull();
+        assertEq(credits.balance(address(rej)), 6 ether, "balance kept after a failed send");
+    }
+
+    function test_audit_finalize_only_arbiter() public {
+        (,, uint256 cid) = _variantSetup();
+        vm.prank(alice);
+        credits.disputeVariant{value: BOND}(cid, 0);
+        vm.prank(thief);
+        vm.expectRevert("not arbiter");
+        credits.finalizeDisputed(cid, true);
+    }
+
+    function testFuzz_audit_split_conserves_value(uint96 amount, uint16 share) public {
+        vm.assume(amount > 0);
+        uint32 a = uint32(share % 10001);
+        address[] memory p = new address[](2);
+        uint32[] memory s = new uint32[](2);
+        p[0] = alice; p[1] = bob; s[0] = a; s[1] = 10000 - a;
+        uint256 id = credits.register(keccak256("x"), bytes32("fp"), p, s);
+        credits.sign(id, 0, hex"11", false);
+        credits.sign(id, 1, hex"22", false);
+        vm.warp(block.timestamp + 73 hours);
+        vm.deal(payer, amount);
+        vm.prank(payer);
+        credits.license{value: amount}(id);
+        assertEq(credits.balance(alice) + credits.balance(bob), amount, "every wei is split, none lost or created");
+        assertEq(credits.balance(bob), uint256(amount) * (10000 - a) / 10000);
+    }
+
+    function test_audit_frontrun_challenge_pays_only_real_writers() public {
+        uint32[] memory fp = _fp(7);
+        uint256 orig = _registerAndSign(fp);
+        vm.warp(block.timestamp + 1 hours);
+        uint256 copy = _registerAndSign(fp);
+        vm.prank(payer);
+        credits.license{value: 5 ether}(copy);
+        // a front-runner submits the same challenge first: same outcome, no reward
+        vm.prank(thief);
+        credits.challengeDirect(copy, orig, 0, fp, fp);
+        assertEq(credits.balance(thief), 0, "challenger earns nothing");
+        assertEq(credits.balance(alice) + credits.balance(bob), 5 ether, "the copy's money goes to the real writers");
+        vm.expectRevert("frozen");
+        credits.challengeDirect(copy, orig, 0, fp, fp);
+    }
+
+    function test_audit_writer_count_capped() public {
+        address[] memory p = new address[](17);
+        uint32[] memory s = new uint32[](17);
+        for (uint256 i; i < 17; i++) { p[i] = address(uint160(i + 1)); s[i] = 1; }
+        s[0] = 10000 - 16;
+        vm.expectRevert("bad writers");
+        credits.register(keccak256("a"), bytes32("fp"), p, s);
+    }
+
+    function _registerWith(address w0, address w1) internal returns (uint256 id) {
+        address[] memory p = new address[](2);
+        uint32[] memory s = new uint32[](2);
+        p[0] = w0; p[1] = w1; s[0] = 6000; s[1] = 4000;
+        id = credits.register(keccak256("audio"), _commit(_fp(1)), p, s);
+        credits.sign(id, 0, hex"11", false);
+        credits.sign(id, 1, hex"22", false);
+    }
+
+    // ---- sample royalties ----
+
+    address carol = makeAddr("carol");
+
+    function _registerSampleOf(uint256 parent, uint16 share) internal returns (uint256 id) {
+        address[] memory p = new address[](1);
+        uint32[] memory s = new uint32[](1);
+        p[0] = carol; s[0] = 10000;
+        id = credits.registerSample(keccak256("lights-out"), _commit(_fp(77)), p, s, parent, share);
+        credits.sign(id, 0, hex"33", false);
+    }
+
+    function _live(uint256 id) internal view returns (bool) {
+        (,,,, uint64 liveAt,,,,) = credits.songs(id);
+        return liveAt != 0;
+    }
+
+    function test_sample_live_only_after_original_writers_clear() public {
+        uint256 orig = _registerAndSign(_fp(1));
+        uint256 child = _registerSampleOf(orig, 1500);
+        assertFalse(_live(child), "own writers signed, original not cleared yet");
+        credits.clearSample(child, 0, hex"aa", false);
+        assertFalse(_live(child), "one of two original writers cleared");
+        credits.clearSample(child, 1, hex"bb", false);
+        assertTrue(_live(child), "all original writers cleared");
+    }
+
+    function test_sample_clearance_checks_the_original_writers_key() public {
+        uint256 orig = _registerAndSign(_fp(1));
+        uint256 child = _registerSampleOf(orig, 1500);
+        vm.expectCall(STATUS, abi.encodeCall(IQorePQC.pqcKeyStatus, (bob)));
+        credits.clearSample(child, 1, hex"bb", false);
+        _mockVerify(false);
+        vm.expectRevert("bad PQ sig");
+        credits.clearSample(child, 0, hex"aa", false);
+    }
+
+    function test_sample_routes_share_to_original_writers() public {
+        uint256 orig = _registerAndSign(_fp(1));
+        uint256 child = _registerSampleOf(orig, 1500);
+        credits.clearSample(child, 0, hex"aa", false);
+        credits.clearSample(child, 1, hex"bb", false);
+        vm.warp(block.timestamp + 73 hours);
+        vm.prank(payer);
+        credits.license{value: 10 ether}(child);
+        assertEq(credits.balance(alice), 0.9 ether, "60% of the 15% sample share");
+        assertEq(credits.balance(bob), 0.6 ether, "40% of the 15% sample share");
+        assertEq(credits.balance(carol), 8.5 ether, "the sampling writer keeps the rest");
+        (uint256 toOrig, uint256 origId, uint256 toWriters) = credits.previewSplit(child, 10 ether);
+        assertEq(toOrig, 1.5 ether); assertEq(origId, orig); assertEq(toWriters, 8.5 ether);
+    }
+
+    function test_sample_escrow_release_also_routes() public {
+        uint256 orig = _registerAndSign(_fp(1));
+        uint256 child = _registerSampleOf(orig, 2000);
+        credits.clearSample(child, 0, hex"aa", false);
+        credits.clearSample(child, 1, hex"bb", false);
+        vm.prank(payer);
+        credits.license{value: 5 ether}(child); // inside the window: escrow
+        vm.warp(block.timestamp + 73 hours);
+        credits.settleEscrow(child);
+        assertEq(credits.balance(alice) + credits.balance(bob), 1 ether, "20% to the original");
+        assertEq(credits.balance(carol), 4 ether);
+    }
+
+    function test_sample_share_bounds_and_parent_must_be_live() public {
+        uint256 orig = _registerAndSign(_fp(1));
+        address[] memory p = new address[](1);
+        uint32[] memory s = new uint32[](1);
+        p[0] = carol; s[0] = 10000;
+        vm.expectRevert("bad sample share");
+        credits.registerSample(keccak256("a"), bytes32("fp"), p, s, orig, 0);
+        vm.expectRevert("bad sample share");
+        credits.registerSample(keccak256("a"), bytes32("fp"), p, s, orig, 5001);
+        uint256 unsigned = _register(_fp(9));
+        vm.expectRevert("parent not live");
+        credits.registerSample(keccak256("a"), bytes32("fp"), p, s, unsigned, 1000);
+    }
+
+    function test_sample_clearance_rules() public {
+        uint256 orig = _registerAndSign(_fp(1));
+        uint256 child = _registerSampleOf(orig, 1500);
+        vm.expectRevert("not a writer of the original");
+        credits.clearSample(child, 2, hex"aa", false);
+        credits.clearSample(child, 0, hex"aa", false);
+        vm.expectRevert("cleared");
+        credits.clearSample(child, 0, hex"aa", false);
+        vm.expectRevert("not a sample");
+        credits.clearSample(orig, 0, hex"aa", false);
+    }
+
+    function test_sample_sign_bytes_bind_the_sample_terms() public {
+        uint256 orig = _registerAndSign(_fp(1));
+        uint256 child = _registerSampleOf(orig, 1500);
+        // the co-writers sign the sample terms too: parent id + share close the signed bytes
+        bytes memory b = credits.splitSignBytes(child);
+        bytes memory tail = new bytes(34);
+        for (uint256 i; i < 34; i++) tail[i] = b[b.length - 34 + i];
+        assertEq(tail, abi.encodePacked(orig, uint16(1500)));
+    }
+
+    function test_cleared_sample_cannot_be_frozen_as_a_copy_of_its_original() public {
+        // a cleared sample may contain the original's audio; that is the deal, not theft
+        uint32[] memory fp = _fp(7);
+        uint256 orig = _registerAndSign(fp);
+        vm.warp(block.timestamp + 1 hours);
+        address[] memory p = new address[](1);
+        uint32[] memory s = new uint32[](1);
+        p[0] = carol; s[0] = 10000;
+        uint256 child = credits.registerSample(keccak256("s"), _commit(fp), p, s, orig, 1500);
+        credits.sign(child, 0, hex"33", false);
+        credits.clearSample(child, 0, hex"aa", false);
+        credits.clearSample(child, 1, hex"bb", false);
+        vm.expectRevert("cleared sample of this song");
+        credits.challengeDirect(child, orig, 0, fp, fp);
+        vm.prank(thief);
+        vm.expectRevert("cleared sample of this song");
+        credits.challengeVariant{value: BOND}(child, orig, 0, fp, fp);
+    }
+
+    function test_sample_share_follows_a_frozen_copy_to_the_real_original() public {
+        uint32[] memory fp = _fp(7);
+        uint256 real = _registerAndSign(fp);
+        vm.warp(block.timestamp + 1 hours);
+        uint256 copy = _registerAndSign(fp); // a stolen copy, live for now
+        uint256 child = _registerSampleOf(copy, 1000); // someone licenses a sample from the copy
+        credits.clearSample(child, 0, hex"aa", false);
+        credits.clearSample(child, 1, hex"bb", false);
+        credits.challengeDirect(copy, real, 0, fp, fp); // the copy is caught
+        assertEq(credits.frozenInto(copy), real);
+        (, uint256 to,) = credits.previewSplit(child, 1 ether);
+        assertEq(to, real, "the sample share now goes to the real original");
+    }
+
     // ---- sealed terms ----
 
     function test_sealed_terms_checks_shape() public {
@@ -391,4 +612,21 @@ contract CreditsSplitTest is Test {
         copy = _registerAndSign(fp);
         credits.challengeDirect(copy, orig, 0, fp, fp);
     }
+}
+
+contract ReentrantPayee {
+    CreditsSplit immutable c;
+    bool public reentryFailed;
+    constructor(CreditsSplit _c) { c = _c; }
+    function attack() external { c.withdraw(); }
+    receive() external payable {
+        try c.withdraw() { } catch { reentryFailed = true; }
+    }
+}
+
+contract RejectingPayee {
+    CreditsSplit immutable c;
+    constructor(CreditsSplit _c) { c = _c; }
+    function pull() external { c.withdraw(); }
+    receive() external payable { revert("no"); }
 }

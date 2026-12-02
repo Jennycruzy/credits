@@ -32,6 +32,8 @@ contract CreditsSplit {
     string internal constant SIGN_DOMAIN = "credits-split-v1";
     string internal constant PAYEE_DOMAIN = "credits-payee-v1";
     string internal constant WALLET_DOMAIN = "qorechain-msg-v1|";
+    string internal constant CLEAR_DOMAIN = "credits-clear-v1";
+    uint256 public constant MAX_SAMPLE_SHARE_BPS = 5000;
 
     struct Writer {
         address payee;
@@ -74,9 +76,23 @@ contract CreditsSplit {
     mapping(uint256 => VariantChallenge) public variantChallenges;
     uint256 public variantCount;
     uint256 public songCount;
+    uint256 private _locked = 1;
     /// @notice Per-writer counter bound into every payee-change signature, so a
     ///         used signature can never be replayed.
     mapping(uint256 => mapping(uint256 => uint256)) public payeeNonce;
+
+    /// @notice A song that samples an earlier one routes `shareBps` of every
+    ///         payment to the original's writers, once they have all cleared it.
+    struct Sample {
+        uint256 parentId;
+        uint16 shareBps;
+        uint16 clearedCount;
+    }
+    mapping(uint256 => Sample) public sampleOf;
+    mapping(uint256 => mapping(uint256 => bool)) public sampleCleared; // child => parent writer index => cleared
+    /// @notice A frozen copy points at the song it copied, so money routed to
+    ///         the copy (e.g. a sample share) follows on to the real writers.
+    mapping(uint256 => uint256) public frozenInto;
 
     event Registered(uint256 indexed songId, bytes32 audioHash, bytes32 fpCommit, uint16 writers);
     event Signed(uint256 indexed songId, uint256 indexed writerIndex, address writer);
@@ -89,9 +105,19 @@ contract CreditsSplit {
     event VariantDisputed(uint256 indexed challengeId, address disputer);
     event PayeeChangeRequested(uint256 indexed songId, uint256 indexed writerIndex, address newPayee, uint64 applyAt);
     event PayeeChanged(uint256 indexed songId, uint256 indexed writerIndex, address newPayee);
+    event SampleRegistered(uint256 indexed songId, uint256 indexed parentId, uint16 shareBps);
+    event SampleCleared(uint256 indexed songId, uint256 indexed parentWriterIndex, address writer);
     event SealedTerms(
         uint256 indexed songId, uint256 indexed writerIndex, address indexed sender, bytes kemCiphertext, bytes box
     );
+
+    /// @dev Reentrancy guard for the one function that sends value out.
+    modifier nonReentrant() {
+        require(_locked == 1, "reentrant");
+        _locked = 2;
+        _;
+        _locked = 1;
+    }
 
     constructor(
         uint256 _challengeBond,
@@ -123,6 +149,35 @@ contract CreditsSplit {
         address[] calldata payees,
         uint32[] calldata sharesBps
     ) external returns (uint256 songId) {
+        songId = _register(audioHash, fpCommit, payees, sharesBps);
+    }
+
+    /// @notice Register a song that samples `parentId`, giving the original's
+    ///         writers `shareBps` of every payment. It goes live only when its
+    ///         own writers have signed AND every writer of the original has
+    ///         cleared the sample with their ML-DSA-87 key.
+    function registerSample(
+        bytes32 audioHash,
+        bytes32 fpCommit,
+        address[] calldata payees,
+        uint32[] calldata sharesBps,
+        uint256 parentId,
+        uint16 shareBps
+    ) external returns (uint256 songId) {
+        Song storage p = songs[parentId];
+        require(p.liveAt != 0 && !p.frozen, "parent not live");
+        require(shareBps > 0 && shareBps <= MAX_SAMPLE_SHARE_BPS, "bad sample share");
+        songId = _register(audioHash, fpCommit, payees, sharesBps);
+        sampleOf[songId] = Sample({parentId: parentId, shareBps: shareBps, clearedCount: 0});
+        emit SampleRegistered(songId, parentId, shareBps);
+    }
+
+    function _register(
+        bytes32 audioHash,
+        bytes32 fpCommit,
+        address[] calldata payees,
+        uint32[] calldata sharesBps
+    ) internal returns (uint256 songId) {
         songId = ++songCount;
         uint256 n = payees.length;
         require(n > 0 && n == sharesBps.length && n <= 16, "bad writers");
@@ -153,7 +208,8 @@ contract CreditsSplit {
     function splitSignBytes(uint256 songId) public view returns (bytes memory) {
         Song storage s = songs[songId];
         return abi.encodePacked(
-            SIGN_DOMAIN, block.chainid, address(this), songId, s.audioHash, s.fpCommit, s.writersDigest
+            SIGN_DOMAIN, block.chainid, address(this), songId, s.audioHash, s.fpCommit, s.writersDigest,
+            sampleOf[songId].parentId, sampleOf[songId].shareBps
         );
     }
 
@@ -185,10 +241,41 @@ contract CreditsSplit {
         w.hasSigned = true;
         s.signedCount += 1;
         emit Signed(songId, writerIndex, w.payee);
-        if (s.signedCount == s.writerCount) {
-            s.liveAt = uint64(block.timestamp);
-            emit Live(songId, s.liveAt);
-        }
+        _maybeLive(songId);
+    }
+
+    /// @dev Live once every writer has signed and, for a sample, every writer
+    ///      of the original has cleared it.
+    function _maybeLive(uint256 songId) internal {
+        Song storage s = songs[songId];
+        if (s.liveAt != 0 || s.signedCount != s.writerCount) return;
+        Sample storage sm = sampleOf[songId];
+        if (sm.parentId != 0 && sm.clearedCount != songs[sm.parentId].writerCount) return;
+        s.liveAt = uint64(block.timestamp);
+        emit Live(songId, s.liveAt);
+    }
+
+    /// @notice The bytes a writer of the ORIGINAL signs to clear a sample.
+    function clearSignBytes(uint256 songId) public view returns (bytes memory) {
+        Song storage s = songs[songId];
+        Sample storage sm = sampleOf[songId];
+        return abi.encodePacked(
+            CLEAR_DOMAIN, block.chainid, address(this), songId, sm.parentId, sm.shareBps, s.fpCommit, s.writersDigest
+        );
+    }
+
+    /// @notice A writer of the original clears a sample (ML-DSA-87; anyone may relay).
+    function clearSample(uint256 songId, uint256 parentWriterIndex, bytes calldata signature, bool viaWallet) external {
+        Sample storage sm = sampleOf[songId];
+        require(sm.parentId != 0, "not a sample");
+        require(parentWriterIndex < songs[sm.parentId].writerCount, "not a writer of the original");
+        require(!sampleCleared[songId][parentWriterIndex], "cleared");
+        address w = writerOf[sm.parentId][parentWriterIndex].payee;
+        _requirePqAuth(w, clearSignBytes(songId), signature, viaWallet);
+        sampleCleared[songId][parentWriterIndex] = true;
+        sm.clearedCount += 1;
+        emit SampleCleared(songId, parentWriterIndex, w);
+        _maybeLive(songId);
     }
 
     // ------------------------------------------------------------------
@@ -210,7 +297,22 @@ contract CreditsSplit {
         }
     }
 
+    /// @dev Pays a song's money out. A sample first routes its share to the
+    ///      original (or, if the original was a frozen copy, to the song it
+    ///      copied); the rest splits among the song's own writers.
     function _split(uint256 songId, uint256 amount) internal {
+        Sample storage sm = sampleOf[songId];
+        if (sm.parentId != 0) {
+            uint256 cut = (amount * sm.shareBps) / 10000;
+            uint256 to = sm.parentId;
+            for (uint256 k = 0; k < 4 && songs[to].frozen && frozenInto[to] != 0; k++) to = frozenInto[to];
+            _payWriters(to, cut);
+            amount -= cut;
+        }
+        _payWriters(songId, amount);
+    }
+
+    function _payWriters(uint256 songId, uint256 amount) internal {
         uint256 n = songs[songId].writerCount;
         uint256 paid;
         for (uint256 i = 0; i < n; i++) {
@@ -237,7 +339,9 @@ contract CreditsSplit {
         _split(songId, esc);
     }
 
-    function withdraw() external {
+    /// @notice Withdraw your balance. Checks-effects-interactions plus a
+    ///         reentrancy guard; a failed send reverts and keeps the balance.
+    function withdraw() external nonReentrant {
         uint256 amt = balance[msg.sender];
         require(amt > 0, "nothing");
         balance[msg.sender] = 0;
@@ -266,6 +370,7 @@ contract CreditsSplit {
         require(!sNew.frozen, "frozen");
         require(!sOld.frozen, "old frozen");
         require(sOld.liveAt < sNew.registeredAt, "old not earlier");
+        require(sampleOf[newId].parentId != oldId || songs[newId].liveAt == 0, "cleared sample of this song");
         require(fpNew.commit() == sNew.fpCommit, "new fp mismatch");
         require(fpOld.commit() == sOld.fpCommit, "old fp mismatch");
 
@@ -278,6 +383,7 @@ contract CreditsSplit {
     function _freeze(uint256 newId, uint256 oldId) internal {
         Song storage sNew = songs[newId];
         sNew.frozen = true;
+        frozenInto[newId] = oldId;
         uint256 esc = sNew.escrow;
         if (esc > 0) {
             sNew.escrow = 0;
@@ -306,6 +412,7 @@ contract CreditsSplit {
         require(!sNew.frozen, "frozen");
         require(!sOld.frozen, "old frozen");
         require(sOld.liveAt < sNew.registeredAt, "old not earlier");
+        require(sampleOf[newId].parentId != oldId || songs[newId].liveAt == 0, "cleared sample of this song");
         require(fpOld.commit() == sOld.fpCommit, "old fp mismatch");
         require(variantFp.berBps(fpOld, offset) < BER_THRESHOLD_BPS, "variant no match");
 
@@ -426,6 +533,18 @@ contract CreditsSplit {
         require(kemCiphertext.length == 1568, "bad kem ciphertext");
         require(box.length > 28 && box.length <= 4096, "bad box");
         emit SealedTerms(songId, writerIndex, msg.sender, kemCiphertext, box);
+    }
+
+    /// @notice How a payment of `amount` would be paid out: the original's
+    ///         share for a sample, and what stays with the song's own writers.
+    function previewSplit(uint256 songId, uint256 amount) external view returns (uint256 toOriginal, uint256 originalId, uint256 toWriters) {
+        Sample storage sm = sampleOf[songId];
+        if (sm.parentId != 0) {
+            toOriginal = (amount * sm.shareBps) / 10000;
+            originalId = sm.parentId;
+            for (uint256 k = 0; k < 4 && songs[originalId].frozen && frozenInto[originalId] != 0; k++) originalId = frozenInto[originalId];
+        }
+        toWriters = amount - toOriginal;
     }
 
     /// @notice Public bit-error-rate (basis points) between two fingerprints at
