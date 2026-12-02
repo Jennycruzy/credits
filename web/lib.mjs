@@ -8,8 +8,9 @@ export const REST = "https://api-testnet.qore.host";
 export const EVM = "https://evm-testnet.qore.host";
 export const CHAIN_ID = "qorechain-diana";
 export const chain = defineChain({ id: 9800, name: "qore", nativeCurrency: { name: "QOR", symbol: "QOR", decimals: 18 }, rpcUrls: { default: { http: [EVM] } } });
-export const pub = createPublicClient({ chain, transport: http(EVM) });
-export const GAS = { maxFeePerGas: 150000000000n, maxPriorityFeePerGas: 150000000000n };
+export const pub = createPublicClient({ chain, transport: http(EVM, { retryCount: 4, retryDelay: 800 }) });
+// base fee on Diana is 100 gwei (minimum), suggested tip 12.5 gwei
+export const GAS = { maxFeePerGas: 125000000000n, maxPriorityFeePerGas: 12500000000n };
 export const uqor = (n) => BigInt(Math.round(n * 1e6));
 const UA = { "user-agent": "curl/8.5" };
 
@@ -43,7 +44,9 @@ export async function makeWriter(mnemonic) {
 
 export async function nativeTx(w, messages, gas = "1200000") {
   const st = await authState(w.cosmos);
-  return w.signer.signAndBroadcast(transport, { chainId: CHAIN_ID, accountNumber: st.accountNumber, sequence: st.sequence, messages, fee: { amount: [{ denom: "uqor", amount: "200000" }], gas } });
+  // minimum gas price is 0.1 uqor per gas unit
+  const fee = String(Math.ceil(Number(gas) * 0.1) + 1000);
+  return w.signer.signAndBroadcast(transport, { chainId: CHAIN_ID, accountNumber: st.accountNumber, sequence: st.sequence, messages, fee: { amount: [{ denom: "uqor", amount: fee }], gas } });
 }
 
 export async function windowOf(w) { return getJson("/qorechain/pqc/v1/evm_window/" + w.cosmos).catch(() => ({})); }

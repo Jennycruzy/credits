@@ -1,0 +1,194 @@
+{
+ "contract": "0x434f8699d537ee58e0ceccbca678faffd2c485ed",
+ "explorer": "https://testnet.qorescan.com/address/0x434f8699d537ee58e0ceccbca678faffd2c485ed",
+ "startedAt": "2026-12-02T14:29:54.187Z",
+ "finishedAt": "2026-12-02T14:34:15.006Z",
+ "steps": [
+  {
+   "at": "2026-12-02T14:29:54.188Z",
+   "section": "original",
+   "what": "Midnight Oil is live, signed by both co-writers with ML-DSA-87",
+   "result": "live=true, 2/2 signed"
+  },
+  {
+   "at": "2026-12-02T14:29:54.540Z",
+   "section": "owner lookup",
+   "what": "the thief's re-upload, looked up against the registry",
+   "result": "“Midnight Oil” · contract quoteBer 369 bps · MATCH"
+  },
+  {
+   "at": "2026-12-02T14:30:00.272Z",
+   "section": "tier A",
+   "what": "thief registers a re-encoded, trimmed, quieter copy and signs it",
+   "tx": "https://testnet.qorescan.com/tx/0x970e61b71d54675f825c7360e1518fa1cb73300e91e7a483572a5f75e404654a",
+   "songId": 9
+  },
+  {
+   "at": "2026-12-02T14:30:03.474Z",
+   "section": "tier A",
+   "what": "a fan pays 0.02 QOR for the copy (held in escrow)",
+   "tx": "https://testnet.qorescan.com/tx/0x9669d2eb5acabd552a29fb49e54342cc1e9c021147eba0d38cfa2ba2e9b19055"
+  },
+  {
+   "at": "2026-12-02T14:30:07.173Z",
+   "section": "tier A",
+   "what": "anyone catches it: the contract compares the fingerprints itself",
+   "tx": "https://testnet.qorescan.com/tx/0x8bd4e58c82dea9e8d448e4369047184895789516852baf1a6adf59deacfbe5d8",
+   "result": "3.69% bit errors at offset 20 · caught=true"
+  },
+  {
+   "at": "2026-12-02T14:30:08.013Z",
+   "section": "tier A",
+   "what": "the copy is frozen; its escrow went to the real writers",
+   "result": "frozen=true · Ada +0.0120 · Blake +0.0080 QOR"
+  },
+  {
+   "at": "2026-12-02T14:30:15.827Z",
+   "section": "tier B",
+   "what": "thief registers a copy pitched up a semitone",
+   "tx": "https://testnet.qorescan.com/tx/0xda77567f054374fa3cb473114b1bedcd05a686af3f81e1c11b129b3abf6f79ab",
+   "songId": 10
+  },
+  {
+   "at": "2026-12-02T14:30:17.418Z",
+   "section": "tier B",
+   "what": "a fan pays 0.02 QOR for it",
+   "tx": "https://testnet.qorescan.com/tx/0xa5a8b973cf2075732ca9309c5310ef631dfad7daf58ab3623475ef4cf06683a2"
+  },
+  {
+   "at": "2026-12-02T14:30:17.616Z",
+   "section": "tier B",
+   "what": "the plain match misses it (its own fingerprint moved)",
+   "result": "42.22% · caught=false"
+  },
+  {
+   "at": "2026-12-02T14:30:23.580Z",
+   "section": "tier B",
+   "what": "a challenger posts the pitch-corrected fingerprint with a bond",
+   "tx": "https://testnet.qorescan.com/tx/0x169b5c9b7eac75d54265617ab197543490c32f67e47b018ee836b865d5832d02",
+   "result": "3.00% vs the original · bond 0.0500 QOR · 180s dispute window"
+  },
+  {
+   "at": "2026-12-02T14:30:24.009Z",
+   "section": "tier B",
+   "what": "anyone rebuilds that fingerprint from the copy's published audio",
+   "result": "277 frames · 3.00% · identical to the posted one: true"
+  },
+  {
+   "at": "2026-12-02T14:33:40.505Z",
+   "section": "tier B",
+   "what": "nobody disputed: the copy freezes, its money goes to the real writers, the bond returns",
+   "tx": "https://testnet.qorescan.com/tx/0xd1aca7130289d45d42083f95ca73e942255c58953a28a58a4c0ceb13d6a91345",
+   "result": "frozen=true"
+  },
+  {
+   "at": "2026-12-02T14:33:44.414Z",
+   "section": "samples",
+   "what": "Cara registers “Lights Out”, sampling Midnight Oil at 15%, and signs",
+   "tx": "https://testnet.qorescan.com/tx/0x386d3f0a18d8110772272b1613c3fa8121df4f40440ba2e6008fe39ca2f53425",
+   "result": "live=false",
+   "songId": 11
+  },
+  {
+   "at": "2026-12-02T14:33:47.387Z",
+   "section": "samples",
+   "what": "Ada clears the sample with her ML-DSA-87 key",
+   "tx": "https://testnet.qorescan.com/tx/0xcf1ae8c830e3c934ba70efeb3fdb6cf8a194ba13291e2dd6eba59832f8276df2",
+   "result": "live=false"
+  },
+  {
+   "at": "2026-12-02T14:33:50.383Z",
+   "section": "samples",
+   "what": "Blake clears it — now it goes live",
+   "tx": "https://testnet.qorescan.com/tx/0x2e3bb4578a01f4f89d180754362e4e09a043f4940bcd72572250dd2a555b54aa",
+   "result": "live=true"
+  },
+  {
+   "at": "2026-12-02T14:33:55.985Z",
+   "section": "samples",
+   "what": "a fan pays 0.1 QOR; the contract's split",
+   "tx": "https://testnet.qorescan.com/tx/0x5ff7ef33e93c3985d251c58647c5c7791f108851a18359ec48f8c32ae9c34449",
+   "result": "Ada 0.0090 · Blake 0.0060 · Cara 0.0850 QOR"
+  },
+  {
+   "at": "2026-12-02T14:33:56.133Z",
+   "section": "samples",
+   "what": "trying to “catch” the cleared sample as a copy",
+   "result": "refused: cleared sample of this song"
+  },
+  {
+   "at": "2026-12-02T14:34:01.622Z",
+   "section": "own song",
+   "what": "a wallet account registers its own song",
+   "tx": "https://testnet.qorescan.com/tx/0xde90baedb74350c655c411ecb575b27070dbf43e9fd342e13e3a3559e39118ba",
+   "songId": 12
+  },
+  {
+   "at": "2026-12-02T14:34:04.135Z",
+   "section": "own song",
+   "what": "it signs with its own registered ML-DSA-87 key, in the QoreX wallet framing",
+   "tx": "https://testnet.qorescan.com/tx/0xa16ce79672cbde20689b60491a3affd52b91c805f3e55eefc78ceaa7a8a0e472",
+   "result": "live=true"
+  },
+  {
+   "at": "2026-12-02T14:34:04.490Z",
+   "section": "own song",
+   "what": "dropping that song again finds its new owner",
+   "result": "song #12 · quoteBer 0 bps · MATCH"
+  },
+  {
+   "at": "2026-12-02T14:34:07.078Z",
+   "section": "sealed terms",
+   "what": "terms sealed to Blake's on-chain ML-KEM-1024 key; only ciphertext posted",
+   "tx": "https://testnet.qorescan.com/tx/0xea893be36815d96f58f2793abaa207e2701182104343c92e5297b5cceb4c4593"
+  },
+  {
+   "at": "2026-12-02T14:34:07.201Z",
+   "section": "sealed terms",
+   "what": "opened with Blake's key",
+   "result": "exact text recovered"
+  },
+  {
+   "at": "2026-12-02T14:34:10.449Z",
+   "section": "attack",
+   "what": "forge-signature",
+   "result": "REFUSED — the genuine signature verifies; all 24 forgeries (bit flips, wrong message, truncated, empty, another key) return false from pqcVerify (0x…0a01)"
+  },
+  {
+   "at": "2026-12-02T14:34:10.680Z",
+   "section": "attack",
+   "what": "leaked-key-payout",
+   "result": "REFUSED — contract reverted: bad PQ sig — a valid ECDSA signature from the writer's own classical key is not enough"
+  },
+  {
+   "at": "2026-12-02T14:34:11.093Z",
+   "section": "attack",
+   "what": "classical-only",
+   "result": "REFUSED — chain refused — code 20: account qor1zmxjrcwqp6578r6pl0hvfkd0ejlg5hnsxkukwj has a registered PQC key and must include the hybrid signature extension ("
+  },
+  {
+   "at": "2026-12-02T14:34:12.058Z",
+   "section": "attack",
+   "what": "key-swap",
+   "result": "REFUSED — chain refused — PQC signature verification failed for qor1zmxjrcwqp6578r6pl0hvfkd0ejlg5hnsxkukwj: hybrid PQC signature verification failed) (tx DCE82A"
+  },
+  {
+   "at": "2026-12-02T14:34:12.399Z",
+   "section": "attack",
+   "what": "window-target",
+   "result": "REFUSED — EVM transaction refused: window for qor1zmxjrcwqp6578r6pl0hvfkd0ejlg5hnsxkukwj does not admit this transaction: the window does not list 0xcFA8C073342"
+  },
+  {
+   "at": "2026-12-02T14:34:14.664Z",
+   "section": "attack",
+   "what": "window-cap",
+   "result": "REFUSED — tried 0.80 QOR — the account holds 1.78 — against a 0.30 QOR cap: window for qor1zmxjrcwqp6578r6pl0hvfkd0ejlg5hnsxkukwj does not admit this transactio"
+  },
+  {
+   "at": "2026-12-02T14:34:15.006Z",
+   "section": "attack",
+   "what": "kem-degenerate",
+   "result": "REFUSED — chain refused — code 251: the key's t_hat part is all zero, so anything encrypted to it is readable by anyone: invalid KEM public key (tx 3540417A17BF"
+  }
+ ]
+}
