@@ -8,7 +8,7 @@ Co-writers sign who owns a song with post-quantum keys. When someone uploads a c
 |---|---|
 | **Live demo** (every button is a real testnet transaction) | https://credits-song.vercel.app/app (also https://credits.38-49-216-59.sslip.io/app) |
 | **Landing page** | https://credits-song.vercel.app |
-| **Demo video** | https://credits.38-49-216-59.sslip.io/credits-demo.mp4 |
+| **Demo video** | https://youtu.be/L0Gl2JfT0AI |
 | **Contract** (QoreChain Diana testnet, EVM chain 9800) | [`0x434f8699d537ee58e0ceccbca678faffd2c485ed`](https://testnet.qorescan.com/address/0x434f8699d537ee58e0ceccbca678faffd2c485ed) · `qor1gd8cdxw4xlh93cxwej72v786llfvfp0dnj3ef3` |
 | **Verify everything in ~15 seconds** | `python3 judge.py` (no keys, no packages) |
 
