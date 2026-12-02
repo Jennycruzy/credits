@@ -167,11 +167,12 @@ async function resolve({ id }) {
 }
 
 // ------------------------------------------------------------------ co-write with your own QoreX wallet
+const NO_PQ_KEY = "This QoreX account has no post-quantum key on testnet yet. Two steps in QoreX: (1) if it shows mainnet, click the version number at the bottom (v0.4.6) seven times, then \"Switch to testnet (diana)\"; (2) with test QOR in the account, send any small amount (to yourself or anyone): QoreX registers your ML-DSA-87 key with your first send. Then try again.";
 async function cowriteStart({ address }) {
   if (!/^qor1[02-9ac-hj-np-z]{38}$/.test(String(address))) throw new Error("expected a qor1… address");
   const hex = bech32ToHex(address);
   const st = await pub.readContract({ address: "0x0000000000000000000000000000000000000a02", abi: [{ type: "function", name: "pqcKeyStatus", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "bool" }, { type: "uint8" }, { type: "bytes" }, { type: "bool" }] }], functionName: "pqcKeyStatus", args: [hex] });
-  if (!st[0] || !st[3] || st[1] !== 1) return { ok: false, reason: "This QoreX account has no registered, possession-proven ML-DSA-87 key on testnet yet. In QoreX, switch to testnet and register your post-quantum key, then try again." };
+  if (!st[0] || !st[3] || st[1] !== 1) return { ok: false, reason: NO_PQ_KEY };
   return serial(async () => {
     const r = await writeAs(ada, "register", [FP.unrelated.audioHash, fpCommit(FP.unrelated.frames), [hex, ada.addr], [5000, 5000]], { gas: 700000n });
     const id = Number(await read("songCount"));
@@ -230,7 +231,7 @@ async function ownRegister({ address, title, audioHash, frames }) {
   if (!Array.isArray(frames) || frames.length < 64 || frames.length > 2048 || !frames.every(x => Number.isInteger(x) && x >= 0 && x <= 0xffffffff)) throw new Error("fingerprint must be 64–2048 frames (about 8 s to 4 min of audio)");
   const hex = bech32ToHex(address);
   const st = await pqcStatus(hex);
-  if (!st[0] || !st[3] || st[1] !== 1) return { ok: false, reason: "This QoreX account has no registered, possession-proven ML-DSA-87 key on testnet yet. In QoreX, switch to testnet and register your post-quantum key, then try again." };
+  if (!st[0] || !st[3] || st[1] !== 1) return { ok: false, reason: NO_PQ_KEY };
   return serial(async () => {
     const r = await writeAs(ada, "register", [audioHash, fpCommit(frames), [hex], [10000]], { gas: 700000n });
     const id = Number(await read("songCount"));
@@ -275,7 +276,7 @@ async function walletPrepare({ address, action, id, signature, audioHash, frames
     if (!/^0x[0-9a-f]{64}$/i.test(String(audioHash))) throw new Error("audioHash");
     if (!Array.isArray(frames) || frames.length < 64 || frames.length > 2048 || !frames.every(x => Number.isInteger(x) && x >= 0 && x <= 0xffffffff)) throw new Error("fingerprint must be 64–2048 frames");
     const st = await pqcStatus(evm);
-    if (!st[0] || !st[3] || st[1] !== 1) return { ok: false, reason: "This QoreX account has no registered, possession-proven ML-DSA-87 key on testnet yet. In QoreX, switch to testnet and register your post-quantum key, then try again." };
+    if (!st[0] || !st[3] || st[1] !== 1) return { ok: false, reason: NO_PQ_KEY };
     return walletMsg(address, "register", [audioHash, fpCommit(frames), [evm], [10000]]);
   }
   if (action === "sign") return walletMsg(address, "sign", [BigInt(id), 0n, toSig(signature), true]);

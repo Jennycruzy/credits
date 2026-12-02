@@ -250,11 +250,12 @@ $("#ai-btn").addEventListener("click", async () => {
 
 // ---- co-write with QoreX
 const CHAIN = "qorechain-diana";
+const QX_SETUP = 'QoreX is not installed in this browser. Add it from the <a href="https://chromewebstore.google.com/detail/qorex/cflpnggbnnifibblifgbeobogdpfjpcg" target="_blank" rel="noopener">Chrome Web Store</a> (Chrome, Edge or Brave) or <a href="https://addons.mozilla.org/firefox/addon/qorex/" target="_blank" rel="noopener">Firefox Add-ons</a> and create a wallet. Then click the version number at the bottom of QoreX (v0.4.6) seven times and choose <b>Switch to testnet (diana)</b>, get test QOR, and send any small amount once: that registers your ML-DSA-87 key. Then reload this page.';
 let cw = {};
 $("#cw-connect").addEventListener("click", async () => {
   const out = $("#cw-out");
   const q = window.qorex?.native;
-  if (!q) { out.innerHTML = 'QoreX is not installed in this browser. Get it from the QoreChain site, create or import an account, switch to <b>testnet</b> and register your post-quantum key, then reload this page.'; return; }
+  if (!q) { out.innerHTML = QX_SETUP; return; }
   try {
     await q.enable(CHAIN);
     const k = await q.getKey(CHAIN);
@@ -393,7 +394,7 @@ document.querySelectorAll("[data-sample]").forEach(b => b.addEventListener("clic
 let own = {};
 $("#own-connect").addEventListener("click", async () => {
   const q = window.qorex?.native, msg = $("#own-msg");
-  if (!q) { msg.innerHTML = 'QoreX is not installed in this browser. Install it, switch to <b>testnet</b> and register your post-quantum key, then reload this page.'; return; }
+  if (!q) { msg.innerHTML = QX_SETUP; return; }
   try { await q.enable(CHAIN); const k = await q.getKey(CHAIN); own.address = k.bech32Address; $("#own-addr").innerHTML = `· <span class="mono">${esc(own.address)}</span>`; $("#own-reg").disabled = false; msg.textContent = "connected."; }
   catch (e) { msg.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; }
 });
