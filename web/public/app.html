@@ -4,139 +4,285 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CREDITS — live demo</title>
-<meta name="description" content="Catch a stolen song copy on-chain and send its money back to the real writers — live on QoreChain Diana testnet.">
+<meta name="description" content="Catch a stolen song copy by its sound and send its money back to the real writers — live on QoreChain Diana testnet.">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div class="wrap">
   <nav class="nav">
     <div class="brand"><a href="/" style="text-decoration:none">CRE<b>DITS</b></a></div>
-    <a class="cta" id="explorer" target="_blank" href="#">View contract on explorer ↗</a>
+    <div class="navlinks"><a href="#catch">Catch a copy</a><a href="#cowrite">Co-write</a><a href="#sealed">Sealed terms</a><a href="#attack">Try to break it</a></div>
+    <a class="cta" id="explorer" target="_blank" rel="noopener" href="#">Contract ↗</a>
   </nav>
 
-  <section class="sec" style="border-top:0;padding-top:34px" id="ai">
-    <span class="tag">AI-assisted · the model drafts, writers sign</span>
-    <h2>From a messy agreement to a split sheet</h2>
-    <p class="muted">Co-writing deals live in chat logs and voice notes. The model drafts the split; the writers edit and sign it with their post-quantum keys. The model never signs and never moves money.</p>
-    <textarea id="ai-in" style="width:100%;min-height:92px;background:#0a0b0e;border:1px solid var(--line);border-radius:10px;color:var(--ink);font-family:var(--mono);font-size:13px;padding:12px">Ada wrote the topline and most of the lyrics, Blake produced the beat and did the mix. We agreed Ada gets 60 and Blake 40. Call it "Midnight Oil".</textarea>
-    <div class="row"><button class="btn" id="ai-btn" onclick="aiDraft(this)">Draft the split sheet with AI →</button></div>
-    <div class="card" id="ai-out" style="display:none;margin-top:16px"></div>
+  <!-- the original -->
+  <section class="sec" style="border-top:0;padding-top:34px">
+    <span class="tag">Live on QoreChain Diana testnet · every button is a real transaction</span>
+    <h2>“Midnight Oil” — the original</h2>
+    <p class="muted">Written by Ada and Blake. Both signed the split sheet with their ML-DSA-87 keys, and the contract checked each signature with QoreChain's <span class="mono">pqcVerify</span> precompile before the song went live.</p>
+    <div class="card">
+      <div class="songcard">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:19px;font-weight:600">“Midnight Oil” <span class="k">#1</span> <span class="pill live" id="o-state">live</span></div>
+          <div class="writers" id="o-writers">loading…</div>
+        </div>
+        <div style="text-align:right"><div class="k">held for the writers</div><div class="stat" id="o-earned">—</div></div>
+      </div>
+      <audio controls preload="none" src="/audio/midnight-oil.mp3"></audio>
+      <div class="k" id="window" style="margin-top:12px"></div>
+    </div>
   </section>
 
-  <section class="sec" id="hero">
-    <span class="tag">Live on QoreChain Diana testnet</span>
-    <h2>Catch a stolen copy, on-chain</h2>
-    <p class="muted">Every button here sends a real transaction. The song "Midnight Oil" is already registered and signed by its two co-writers. Play the thief, then watch the contract send the money back.</p>
-
-    <div class="card songcard" id="original">
-      <div>
-        <div style="font-size:19px;font-weight:600">“Midnight Oil” <span class="k" id="o-id"></span></div>
-        <div class="writers" id="o-writers">loading…</div>
+  <!-- catch -->
+  <section class="sec" id="catch">
+    <span class="tag">Catch it by its sound</span>
+    <h2>Play the thief. Then watch the money come back.</h2>
+    <p class="muted">A thief uploads "Midnight Oil" as their own, signs it with their own post-quantum key, and starts collecting. A fan pays for it; while a new upload is inside its 72-hour window the money waits in escrow. Then someone catches it.</p>
+    <div class="grid" style="margin-top:8px">
+      <div class="card" id="cardA">
+        <h3>The re-upload</h3>
+        <p>Trimmed, quieter, re-encoded. A byte-for-byte hash sees a brand-new file.</p>
+        <audio controls preload="none" src="/audio/copy-reupload.m4a"></audio>
+        <div class="steps">
+          <div class="step"><span class="n">1</span><div style="flex:1">Thief registers it</div><button class="btn sm" data-a="copy" data-k="reupload">Register</button></div>
+          <div class="step"><span class="n">2</span><div style="flex:1">A fan pays 0.02 QOR</div><button class="btn sm" data-a="license" data-k="reupload" disabled>Pay</button></div>
+          <div class="step"><span class="n">3</span><div style="flex:1">Catch it — on-chain, now</div><button class="btn sm" data-a="catch-direct" data-k="reupload" disabled>Catch</button></div>
+        </div>
+        <div class="copystate" id="stA"></div>
       </div>
-      <div style="text-align:right">
-        <span class="pill live" id="o-state">live</span>
-        <div class="k" style="margin-top:10px">escrow</div>
-        <div class="stat" id="o-escrow">—</div>
+      <div class="card" id="cardB">
+        <h3>The pitched copy</h3>
+        <p>Pitched up a semitone and renamed “Midnight Lights”. Its own fingerprint no longer matches.</p>
+        <audio controls preload="none" src="/audio/copy-pitched.mp3"></audio>
+        <div class="steps">
+          <div class="step"><span class="n">1</span><div style="flex:1">Thief registers it</div><button class="btn sm" data-a="copy" data-k="pitched">Register</button></div>
+          <div class="step"><span class="n">2</span><div style="flex:1">A fan pays 0.02 QOR</div><button class="btn sm" data-a="license" data-k="pitched" disabled>Pay</button></div>
+          <div class="step"><span class="n">3</span><div style="flex:1">Try the plain match</div><button class="btn sm ghost" data-a="catch-direct" data-k="pitched" disabled>Try</button></div>
+          <div class="step"><span class="n">4</span><div style="flex:1">Bonded challenge: post the pitch-corrected fingerprint + 0.05 QOR</div><button class="btn sm" data-a="catch-variant" data-k="pitched" disabled>Challenge</button></div>
+          <div class="step"><span class="n">5</span><div style="flex:1">Check the claim yourself — rebuild it from the copy's audio</div><button class="btn sm ghost" data-a="recompute" data-k="pitched" disabled>Check</button></div>
+          <div class="step"><span class="n">6</span><div style="flex:1">After the dispute window: freeze it <span class="k" id="countdown"></span></div><button class="btn sm" data-a="resolve" data-k="pitched" disabled>Resolve</button></div>
+        </div>
+        <div class="copystate" id="stB"></div>
       </div>
-    </div>
-
-    <div class="steps" style="margin-top:28px">
-      <div class="step"><span class="n">01</span>
-        <div style="flex:1"><b>A thief registers a copy.</b><div class="k">Same audio fingerprint, a new split sheet — signed with the thief's own post-quantum key.</div></div>
-        <button class="btn" id="b1" onclick="act('register-copy',this)">Register copy</button></div>
-      <div class="step"><span class="n">02</span>
-        <div style="flex:1"><b>Someone licenses the copy.</b><div class="k">0.02 QOR is paid — and held in escrow while the copy is inside its challenge window.</div></div>
-        <button class="btn" id="b2" disabled onclick="act('license-copy',this)">License copy</button></div>
-      <div class="step"><span class="n">03</span>
-        <div style="flex:1"><b>Challenge the copy.</b><div class="k">The contract compares fingerprints on-chain. Match + newer → the copy freezes and its money goes to the real writers.</div></div>
-        <button class="btn" id="b3" disabled onclick="act('challenge',this)">Catch it</button></div>
-    </div>
-
-    <div class="card" id="copycard" style="margin-top:18px;display:none">
-      <div class="songcard"><div><b>The copy</b> <span class="k" id="c-id"></span></div>
-        <div style="text-align:right"><span class="pill" id="c-state">—</span><div class="k" style="margin-top:8px">escrow</div><div class="stat" id="c-escrow">—</div></div></div>
     </div>
     <div class="log" id="log">ready.</div>
+    <p class="k" style="margin-top:12px">The pitched-copy dispute window is 3 minutes of block time on this demo deployment (24 hours in production), so you can watch it close.</p>
   </section>
 
-  <section class="sec" id="attack">
-    <h2>Try to forge a claim</h2>
-    <p class="muted">CREDITS rests on one thing: a stolen ordinary (classical) key can't forge ownership. These run live against the chain and the contract — they should all be refused.</p>
-    <div class="grid">
-      <div class="card"><h3>Change a payout address with a stolen classical key</h3><p>Call the contract's payee-change with a bogus quantum signature.</p>
-        <div class="row"><button class="btn ghost" onclick="attack('change-payee',this)">Attempt it</button></div><div class="k" id="a-change" style="margin-top:10px"></div></div>
-      <div class="card"><h3>Transact with the classical key only</h3><p>Send a chain transaction from a post-quantum account without its quantum signature.</p>
-        <div class="row"><button class="btn ghost" onclick="attack('classical-only',this)">Attempt it</button></div><div class="k" id="a-classical" style="margin-top:10px"></div></div>
+  <!-- co-write -->
+  <section class="sec" id="cowrite">
+    <span class="tag">AI drafts · your wallet signs</span>
+    <h2>Co-write a song with Ada — sign it with your own QoreX wallet</h2>
+    <p class="muted">Co-writing deals live in chat logs and voice notes. The model drafts the split; each writer signs it with their own post-quantum key. The model never signs and never moves money.</p>
+    <textarea id="ai-in">Ada wrote the topline and most of the lyrics, Blake produced the beat and did the mix. We agreed Ada gets 60 and Blake 40. Call it "Midnight Oil".</textarea>
+    <div class="row" style="margin-top:14px"><button class="btn ghost" id="ai-btn">Draft the split sheet with AI</button></div>
+    <div class="card" id="ai-out" style="display:none;margin-top:16px"></div>
+
+    <div class="card" style="margin-top:22px">
+      <h3>Sign a real split sheet with your wallet</h3>
+      <p>You and Ada, 50/50, on the track “Paper Lanterns”. QoreX signs it with your ML-DSA-87 key; the contract fetches your registered key from the chain and verifies it with <span class="mono">pqcVerify</span>. You pay no gas — anyone may relay a signature, only your key can make one.</p>
+      <audio controls preload="none" src="/audio/paper-lanterns.mp3"></audio>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div style="flex:1">Connect QoreX (testnet) <span class="k" id="cw-addr"></span></div><button class="btn sm" id="cw-connect">Connect</button></div>
+        <div class="step"><span class="n">2</span><div style="flex:1">Ada registers the song and signs her half</div><button class="btn sm" id="cw-start" disabled>Start</button></div>
+        <div class="step"><span class="n">3</span><div style="flex:1">You sign in QoreX — the song goes live</div><button class="btn sm" id="cw-sign" disabled>Sign</button></div>
+      </div>
+      <div class="k" id="cw-out" style="margin-top:12px"></div>
     </div>
-    <p class="muted" style="margin-top:12px">Verified on the live testnet, reproducible from the repo:</p>
-    <table>
-      <tr><td>Signature-verify precompile — 785 forgery attempts</td><td class="y">all rejected</td></tr>
-      <tr><td>Classical-only transaction from a PQ account</td><td class="y">rejected (code 20)</td></tr>
-      <tr><td>Substitute the attacker's own quantum key</td><td class="y">rejected (code 21)</td></tr>
-      <tr><td>Scoped EVM window — out-of-scope target / over cap</td><td class="y">rejected</td></tr>
-      <tr><td>Degenerate ML-KEM sealing key</td><td class="y">rejected server-side</td></tr>
-    </table>
   </section>
 
-  <div class="foot">Every action is a real transaction on QoreChain Diana testnet. Contract: <span class="mono" id="f-addr"></span></div>
+  <!-- sealed terms -->
+  <section class="sec" id="sealed">
+    <span class="tag">ML-KEM-1024 · sealed in your browser</span>
+    <h2>Seal the side letter</h2>
+    <p class="muted">Deal terms are nobody else's business. Your browser seals them to the writer's ML-KEM-1024 key — registered on QoreChain with <span class="mono">MsgRegisterKEMKey</span> — and only ciphertext goes on-chain.</p>
+    <textarea id="terms">Side letter for "Midnight Oil": Blake gets a 5% producer point on sync deals over $10k. Ada keeps publishing admin.</textarea>
+    <div class="row" style="margin-top:14px;align-items:center">
+      <label class="k">Seal to <select id="seal-to"><option value="0">Ada</option><option value="1" selected>Blake</option></select></label>
+      <button class="btn" id="seal-btn">Seal &amp; post on-chain</button>
+      <button class="btn ghost" id="open-btn" disabled>Open as the writer</button>
+    </div>
+    <div class="card" id="seal-out" style="display:none;margin-top:16px"></div>
+  </section>
+
+  <!-- attacks -->
+  <section class="sec" id="attack">
+    <span class="tag">Live attacks · each one runs against the chain now</span>
+    <h2>Try to break it</h2>
+    <p class="muted">CREDITS rests on one promise: a stolen ordinary (classical) key cannot forge who owns a song or where its money goes. Every attempt below runs live, and should be refused.</p>
+    <div class="row" style="margin:0 0 18px"><button class="btn" id="run-all">Run all seven</button></div>
+    <div class="attacks" id="attacks"></div>
+  </section>
+
+  <div class="foot">Contract <a class="mono" id="f-addr" target="_blank" rel="noopener"></a> · <a href="https://github.com/Jennycruzy/credits" target="_blank" rel="noopener">source</a> · check it yourself offline: <span class="mono">python3 judge.py</span></div>
 </div>
 
-<script>
-const $=s=>document.querySelector(s);
-const logEl=$('#log');
-function log(m,cls){logEl.innerHTML=(cls?`<span class="${cls}">${m}</span>`:m)+"\n"+logEl.innerHTML;}
-async function load(){
-  const s=await (await fetch('/api/state')).json();
-  $('#explorer').href=s.explorer; $('#f-addr').textContent=s.contract;
-  $('#o-id').textContent='#'+s.original.id;
-  $('#o-writers').innerHTML=s.writers.map(w=>`${w.name} · ${w.share} · <span class="mono">${w.addr.slice(0,10)}…</span> · <b class="ok">${w.balance} QOR</b> earned`).join('<br>');
-  $('#o-escrow').textContent=s.original.escrow+' QOR';
-  const copy=(s.copies||[]).slice(-1)[0];
-  if(copy){ $('#copycard').style.display='block'; $('#c-id').textContent='#'+copy.id;
-    const st=$('#c-state'); st.textContent=copy.frozen?'frozen':'live'; st.className='pill '+(copy.frozen?'frozen':'live');
-    $('#c-escrow').textContent=copy.escrow+' QOR';
-    $('#b1').disabled=!copy.frozen?false:false;
-    $('#b2').disabled=copy.frozen; $('#b3').disabled=copy.frozen;
+<script type="module">
+import { ml_kem1024 } from "https://cdn.jsdelivr.net/npm/@noble/post-quantum@0.4.1/ml-kem.js/+esm";
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const link = (u, t = "tx ↗") => u ? ` <a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : "";
+const api = async (p, body) => { const r = await fetch("/api/" + p, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({ error: "bad response" })); if (!r.ok && !j.error) j.error = "HTTP " + r.status; return j; };
+const logEl = $("#log");
+function log(m, cls) { logEl.innerHTML = (cls ? `<span class="${cls}">${m}</span>` : m) + "\n" + (logEl.innerHTML === "ready." ? "" : logEl.innerHTML); }
+
+// this tab's own copies (so every visitor starts fresh)
+const mine = (() => { try { return JSON.parse(sessionStorage.getItem("credits-mine") || "{}"); } catch { return {}; } })();
+const keep = () => { try { sessionStorage.setItem("credits-mine", JSON.stringify(mine)); } catch {} };
+
+let last;
+async function load() {
+  const ids = Object.values(mine).filter(Boolean).join(",");
+  const s = await api("state?ids=" + ids); if (s.error) return;
+  last = s;
+  $("#explorer").href = s.explorer; $("#f-addr").href = s.explorer; $("#f-addr").textContent = s.contract;
+  $("#o-writers").innerHTML = s.writers.map(w => `${w.name} · ${w.share} · <span class="mono">${w.addr.slice(0, 10)}…</span> · <b class="ok">${w.balance} QOR</b>`).join("<br>");
+  $("#o-earned").textContent = (s.writers.reduce((a, w) => a + Number(w.balance), 0)).toFixed(4) + " QOR";
+  for (const [k, el] of [["reupload", "#stA"], ["pitched", "#stB"]]) {
+    const c = s.copies.find(x => x.id === mine[k]);
+    const card = k === "reupload" ? "#cardA" : "#cardB";
+    const btn = a => document.querySelector(`${card} [data-a="${a}"]`);
+    if (!c) { $(el).innerHTML = ""; ["license", "catch-direct", "catch-variant", "recompute", "resolve"].forEach(a => btn(a) && (btn(a).disabled = true)); continue; }
+    const ch = c.challenge;
+    $(el).innerHTML = `<b>“${esc(c.title)}”</b> <span class="k">#${c.id}</span> <span class="pill ${c.frozen ? "frozen" : "live"}">${c.frozen ? "frozen" : "live"}</span> <span class="k">escrow ${c.escrow} QOR</span>`;
+    btn("license").disabled = c.frozen;
+    btn("catch-direct").disabled = c.frozen;
+    if (k === "pitched") {
+      btn("catch-variant").disabled = c.frozen || !!ch;
+      btn("recompute").disabled = !ch;
+      btn("resolve").disabled = c.frozen || !ch || ch.resolved || ch.secondsLeft > 0;
+      $("#countdown").textContent = ch && !ch.resolved && !c.frozen ? (ch.secondsLeft > 0 ? `· ${ch.secondsLeft}s of block time left` : "· window closed") : "";
+    }
   }
   return s;
 }
-async function act(name,btn){
-  const all=[...document.querySelectorAll('.step .btn')]; all.forEach(b=>b.disabled=true);
-  log('sending transaction… ('+name+')');
-  try{ const r=await (await fetch('/api/'+name,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:window.copyId})})).json();
-    if(r.id){ window.copyId=r.id; log('thief registered copy #'+r.id+' and signed it','ok'); $('#b2').disabled=false; }
-    else if(r.tx&&r.frozen!==undefined){ log('copy '+(r.frozen?'FROZEN — money returned to the real writers':'not frozen')+'  tx '+r.tx.slice(0,18)+'…', r.frozen?'ok':'no'); }
-    else if(r.tx){ log('licensed · 0.02 QOR now in escrow  tx '+r.tx.slice(0,18)+'…','ok'); $('#b3').disabled=false; }
-    else if(r.error){ log('error: '+r.error,'no'); }
-  }catch(e){ log('error: '+e.message,'no'); }
-  await load();
-  // re-enable the right next buttons
-  const s=await load(); const copy=(s.copies||[]).slice(-1)[0];
-  $('#b1').disabled=false; if(copy&&!copy.frozen){$('#b2').disabled=false;$('#b3').disabled=false;}
+async function loadWindow() {
+  const w = await api("window"); if (w.error) return;
+  $("#window").innerHTML = `Ada's EVM window: ${w.live ? '<span class="ok">open</span>' : "closed"} · allowed target <span class="mono">${(w.allowedTargets || []).map(t => t.slice(0, 10) + "…").join(", ") || "none"}</span> (this contract only) · ${w.remainingValueQor} QOR cap left · ${w.remainingTxs} txs left`;
 }
-async function aiDraft(btn){
-  const out=$('#ai-out'); out.style.display='block'; out.innerHTML='<span class="k">drafting…</span>';
-  btn.disabled=true;
-  try{
-    const st=await (await fetch('/api/ai-status')).json();
-    if(!st.available){ out.innerHTML='<span class="k">The AI drafter needs an API key set on the server. The split-sheet flow below works without it.</span>'; btn.disabled=false; return; }
-    const r=await (await fetch('/api/ai-draft',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:$('#ai-in').value})})).json();
-    if(r.error){ out.innerHTML='<span class="no">'+r.error+'</span>'; btn.disabled=false; return; }
-    const rows=(r.writers||[]).map(w=>`<tr><td style="color:var(--ink)">${w.name}</td><td>${w.role||''}</td><td class="mono" style="color:var(--ink)">${(w.shareBps/100).toFixed(0)}%</td></tr>`).join('');
-    out.innerHTML=`<div style="font-size:16px;font-weight:600;margin-bottom:8px">“${r.title||'Untitled'}”</div><table>${rows}</table>`+
-      `<div class="k" style="margin-top:10px">shares sum to ${(r.sumBps/100).toFixed(0)}% ${r.valid?'<span class="ok">✓ valid</span>':'<span class="no">✗ must be 100%</span>'} · drafted by ${r.model||'the model'}. Each writer now edits and signs this on-chain — the model cannot make it live.</div>`;
-  }catch(e){ out.innerHTML='<span class="no">error: '+e.message+'</span>'; }
-  btn.disabled=false;
+
+document.querySelectorAll("[data-a]").forEach(b => b.addEventListener("click", async () => {
+  const a = b.dataset.a, k = b.dataset.k, id = mine[k];
+  b.disabled = true;
+  const label = { copy: "thief registers a copy", license: "a fan pays 0.02 QOR", "catch-direct": "on-chain fingerprint match", "catch-variant": "posting the bonded challenge", recompute: "rebuilding the fingerprint from the copy's audio", resolve: "resolving" }[a];
+  log(`… ${label}`);
+  const r = await api(a, a === "copy" ? { kind: k } : { id });
+  if (r.error) log("error: " + esc(r.error), "no");
+  else if (a === "copy") { mine[k] = r.id; keep(); log(`thief registered #${r.id} and signed it with their own ML-DSA-87 key` + link(r.txs[0]), "ok"); }
+  else if (a === "license") log(`fan paid ${r.paid} QOR — held in escrow while the copy is inside its window` + link(r.tx), "ok");
+  else if (a === "catch-direct") log(r.caught ? `CAUGHT — on-chain bit-error-rate ${(r.ber / 100).toFixed(2)}% at offset ${r.offset} frames (under 30% = same recording). Copy frozen; its escrow went to Ada 60% / Blake 40%` + link(r.tx) : `no match — on-chain bit-error-rate ${(r.ber / 100).toFixed(2)}%. The pitch change fooled the plain matcher. Use the bonded challenge.`, r.caught ? "ok" : "warn");
+  else if (a === "catch-variant") log(r.already ? "already challenged" : `challenge #${r.cid} open — pitch-corrected fingerprint matches at ${(r.ber / 100).toFixed(2)}% (checked on-chain), ${r.bond} QOR bond posted. Anyone can dispute for ${r.windowSeconds}s.` + link(r.tx), "ok");
+  else if (a === "recompute") log(`rebuilt from the copy's own audio (${esc(r.transform)}): ${r.frames} frames, bit-error-rate ${(r.ber / 100).toFixed(2)}% vs the original — ${r.sameAsPosted ? "identical to the posted fingerprint" : "differs from the posted fingerprint"}`, r.sameAsPosted ? "ok" : "no");
+  else if (a === "resolve") log(r.ok ? "window closed undisputed — copy FROZEN, its escrow went to Ada and Blake, bond returned" + link(r.tx) : "not yet: " + esc(r.reason), r.ok ? "ok" : "warn");
+  await load(); loadWindow();
+  if (a === "copy" || a === "recompute") b.disabled = false;
+}));
+
+// ---- AI drafter
+$("#ai-btn").addEventListener("click", async () => {
+  const out = $("#ai-out"), btn = $("#ai-btn"); out.style.display = "block"; out.innerHTML = '<span class="k">drafting…</span>'; btn.disabled = true;
+  const st = await api("ai-status");
+  if (!st.available) { out.innerHTML = '<span class="k">The AI drafter is offline right now. Signing below works without it.</span>'; btn.disabled = false; return; }
+  const r = await api("ai-draft", { text: $("#ai-in").value });
+  if (r.error) out.innerHTML = '<span class="no">' + esc(r.error) + "</span>";
+  else {
+    const rows = (r.writers || []).map(w => `<tr><td style="color:var(--ink)">${esc(w.name)}</td><td>${esc(w.role || "")}</td><td class="mono" style="color:var(--ink)">${(w.shareBps / 100).toFixed(0)}%</td></tr>`).join("");
+    out.innerHTML = `<div style="font-size:16px;font-weight:600;margin-bottom:8px">“${esc(r.title || "Untitled")}”</div><table>${rows}</table><div class="k" style="margin-top:10px">shares sum to ${(r.sumBps / 100).toFixed(0)}% ${r.valid ? '<span class="ok">✓ valid</span>' : '<span class="no">✗ must be 100%</span>'} · drafted by ${esc(r.model || "the model")}. A draft only: each writer still signs with their own key.</div>`;
+  }
+  btn.disabled = false;
+});
+
+// ---- co-write with QoreX
+const CHAIN = "qorechain-diana";
+let cw = {};
+$("#cw-connect").addEventListener("click", async () => {
+  const out = $("#cw-out");
+  const q = window.qorex?.native;
+  if (!q) { out.innerHTML = 'QoreX is not installed in this browser. Get it from the QoreChain site, create or import an account, switch to <b>testnet</b> and register your post-quantum key — then reload this page.'; return; }
+  try {
+    await q.enable(CHAIN);
+    const k = await q.getKey(CHAIN);
+    cw.address = k.bech32Address;
+    $("#cw-addr").innerHTML = `· <span class="mono">${esc(cw.address)}</span>`;
+    $("#cw-start").disabled = false; out.textContent = "connected.";
+  } catch (e) { out.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; }
+});
+$("#cw-start").addEventListener("click", async () => {
+  const out = $("#cw-out"); $("#cw-start").disabled = true; out.textContent = "checking your post-quantum key on-chain, registering the song, Ada signing…";
+  const r = await api("cowrite/start", { address: cw.address });
+  if (r.error || !r.ok) { out.innerHTML = '<span class="no">' + esc(r.error || r.reason) + "</span>"; $("#cw-start").disabled = false; return; }
+  cw = { ...cw, ...r };
+  out.innerHTML = `Song #${r.id} registered: you 50% (<span class="mono">${r.evmAddress.slice(0, 10)}…</span>), Ada 50%. Ada has signed. Your registered ML-DSA-87 key was found on-chain (${r.pubkeyBytes} bytes).` + link(r.tx);
+  $("#cw-sign").disabled = false;
+});
+$("#cw-sign").addEventListener("click", async () => {
+  const out = $("#cw-out"); $("#cw-sign").disabled = true;
+  try {
+    const bytes = Uint8Array.from(cw.signBytes.slice(2).match(/../g).map(h => parseInt(h, 16)));
+    out.textContent = "approve the signature in QoreX…";
+    const res = await window.qorex.native.signArbitrary(CHAIN, cw.address, bytes);
+    const pq = res?.pq?.signature || res?.signature?.pq?.signature;
+    if (!pq) throw new Error("QoreX did not return a post-quantum signature");
+    out.textContent = "relaying your ML-DSA-87 signature to the contract…";
+    const r = await api("cowrite/sign", { id: cw.id, signature: pq });
+    if (r.error || !r.ok) throw new Error(r.error || r.reason);
+    out.innerHTML = `<span class="ok">✓ Verified on-chain with your registered key — song #${cw.id} is ${r.live ? "LIVE" : "signed"}.</span>` + link(r.tx);
+  } catch (e) { out.innerHTML = '<span class="no">' + esc(e.message || e) + "</span>"; $("#cw-sign").disabled = false; }
+});
+
+// ---- sealed terms (ML-KEM-1024 + AES-256-GCM, in this browser)
+let sealedHash;
+const hex = u8 => "0x" + [...u8].map(b => b.toString(16).padStart(2, "0")).join("");
+$("#seal-btn").addEventListener("click", async () => {
+  const out = $("#seal-out"); out.style.display = "block"; $("#seal-btn").disabled = true;
+  try {
+    const idx = Number($("#seal-to").value);
+    const keys = await api("kem");
+    const w = keys.writers[idx];
+    const pk = Uint8Array.from(atob(w.publicKey), c => c.charCodeAt(0));
+    const { cipherText, sharedSecret } = ml_kem1024.encapsulate(pk);
+    const base = await crypto.subtle.importKey("raw", sharedSecret, "HKDF", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: new TextEncoder().encode(`credits-terms-v1|1|${idx}`) }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode($("#terms").value)));
+    const box = new Uint8Array(12 + ct.length); box.set(iv); box.set(ct, 12);
+    out.innerHTML = `<div class="k">Sealed here, in your browser, to ${esc(w.name)}'s on-chain ML-KEM-1024 key (${pk.length} bytes): ${cipherText.length}-byte encapsulation + ${box.length}-byte AES-256-GCM box. Posting…</div>`;
+    const r = await api("seal", { writerIndex: idx, kemCiphertext: hex(cipherText), box: hex(box) });
+    if (r.error) throw new Error(r.error);
+    sealedHash = r.hash; $("#open-btn").disabled = false;
+    out.innerHTML += `<div class="k" style="margin-top:8px"><span class="ok">✓ on-chain</span> — the chain holds only ciphertext.${link(r.tx, "see it ↗")}</div>`;
+  } catch (e) { out.innerHTML += '<div class="no">' + esc(e.message || e) + "</div>"; }
+  $("#seal-btn").disabled = false;
+});
+$("#open-btn").addEventListener("click", async () => {
+  const out = $("#seal-out");
+  const r = await api("open", { hash: sealedHash });
+  out.innerHTML += r.error ? '<div class="no">' + esc(r.error) + "</div>" : `<div style="margin-top:12px"><span class="k">Opened with ${esc(r.writer)}'s ML-KEM secret key (on a real deployment it never leaves ${esc(r.writer)}'s device; for the demo writers, the demo server holds it):</span><div class="opened">${esc(r.text)}</div></div>`;
+});
+
+// ---- attacks
+const ATTACKS = [
+  ["forge-signature", "Forge a signature", "24 forged ML-DSA-87 signatures (bit flips, wrong message, truncated, empty, another writer's key) against the chain's own verifier."],
+  ["leaked-key-payout", "Redirect a writer's money with their leaked classical key", "A real ECDSA signature from the writer's own classical key, asking the contract to change her payout address."],
+  ["classical-only", "Send a classical-only transaction", "Sign a chain transaction from the writer's post-quantum account with only its classical key."],
+  ["key-swap", "Swap in the attacker's quantum key", "Attach a fresh ML-DSA-87 key the attacker controls to the writer's transaction."],
+  ["window-target", "Use the EVM window to pay someone else", "The writer's classical EVM key is allowed to act — but only on this contract."],
+  ["window-cap", "Drain more than the window allows", "Send more value than the window's cap."],
+  ["kem-degenerate", "Register a see-through sealing key", "An all-zero ML-KEM-1024 key would make every 'sealed' letter readable by anyone."],
+];
+$("#attacks").innerHTML = ATTACKS.map(([id, t, d]) => `<div class="card atk"><h3>${t}</h3><p>${d}</p><div class="row" style="margin-top:14px"><button class="btn ghost sm" data-atk="${id}">Attempt it</button></div><div class="k res" id="r-${id}"></div></div>`).join("");
+async function attack(id) {
+  const b = document.querySelector(`[data-atk="${id}"]`), out = $("#r-" + id);
+  b.disabled = true; out.textContent = "running live…";
+  const r = await api("attack/" + id, {});
+  out.innerHTML = r.error ? '<span class="no">' + esc(r.error) + "</span>" : r.rejected ? `<span class="ok">✓ refused</span> — ${esc(r.detail)}` : `<span class="no">⚠ ${esc(r.detail)}</span>`;
+  b.disabled = false;
 }
-async function attack(name,btn){
-  btn.disabled=true; const id=name==='change-payee'?'#a-change':'#a-classical';
-  $(id).textContent='running live…';
-  try{ const r=await (await fetch('/api/attack/'+name,{method:'POST'})).json();
-    $(id).innerHTML = r.rejected ? `<span class="ok">✓ refused</span> — ${r.detail||('code '+r.code)}` : `<span class="no">⚠ accepted</span> ${r.detail||''}`;
-  }catch(e){ $(id).textContent='error: '+e.message; }
-  btn.disabled=false;
-}
-load();
+document.querySelectorAll("[data-atk]").forEach(b => b.addEventListener("click", () => attack(b.dataset.atk)));
+$("#run-all").addEventListener("click", async () => { $("#run-all").disabled = true; for (const [id] of ATTACKS) await attack(id); $("#run-all").disabled = false; });
+
+load(); loadWindow();
+setInterval(() => { if (last?.copies?.some(c => c.challenge && !c.frozen)) load(); }, 5000);
 </script>
 </body>
 </html>

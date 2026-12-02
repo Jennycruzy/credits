@@ -18,15 +18,20 @@ contract CreditsSplit {
     uint8 internal constant ALG_ML_DSA_87 = 1;
 
     // ---- parameters ----
-    uint256 public constant CHALLENGE_WINDOW = 72 hours; // escrow period after a song goes live
-    uint256 public constant COUNTER_WINDOW = 24 hours; // Tier-B dispute period
     uint256 public constant BER_THRESHOLD_BPS = 3000; // 0.30 match threshold
-    uint256 public constant PAYEE_NOTICE = 72 hours;
+    uint256 public immutable CHALLENGE_WINDOW; // escrow period after a song goes live (production: 72 h)
+    uint256 public immutable COUNTER_WINDOW; // Tier-B dispute period (production: 24 h)
+    uint256 public immutable PAYEE_NOTICE; // payout-address change notice (production: 72 h)
     uint256 public immutable challengeBond;
     address public immutable arbiter; // resolves Tier-B disputes (documented, optimistic tier only)
+    /// @notice Native chain id. A QoreX wallet signs messages as
+    ///         "qorechain-msg-v1|" ++ chainId ++ "|" ++ data, so a writer can sign
+    ///         a split sheet straight from the wallet.
+    string public nativeChainId;
 
     string internal constant SIGN_DOMAIN = "credits-split-v1";
     string internal constant PAYEE_DOMAIN = "credits-payee-v1";
+    string internal constant WALLET_DOMAIN = "qorechain-msg-v1|";
 
     struct Writer {
         address payee;
@@ -59,6 +64,7 @@ contract CreditsSplit {
         uint64 resolveAt;
         bool disputed;
         bool resolved;
+        address disputer;
     }
 
     mapping(uint256 => Song) public songs;
@@ -67,6 +73,10 @@ contract CreditsSplit {
     mapping(address => uint256) public balance;
     mapping(uint256 => VariantChallenge) public variantChallenges;
     uint256 public variantCount;
+    uint256 public songCount;
+    /// @notice Per-writer counter bound into every payee-change signature, so a
+    ///         used signature can never be replayed.
+    mapping(uint256 => mapping(uint256 => uint256)) public payeeNonce;
 
     event Registered(uint256 indexed songId, bytes32 audioHash, bytes32 fpCommit, uint16 writers);
     event Signed(uint256 indexed songId, uint256 indexed writerIndex, address writer);
@@ -76,13 +86,28 @@ contract CreditsSplit {
     event FrozenDirect(uint256 indexed newId, uint256 indexed oldId, uint256 berBps);
     event VariantOpened(uint256 indexed challengeId, uint256 indexed newId, uint256 indexed oldId);
     event VariantResolved(uint256 indexed challengeId, bool frozen);
-    event VariantDisputed(uint256 indexed challengeId);
+    event VariantDisputed(uint256 indexed challengeId, address disputer);
     event PayeeChangeRequested(uint256 indexed songId, uint256 indexed writerIndex, address newPayee, uint64 applyAt);
     event PayeeChanged(uint256 indexed songId, uint256 indexed writerIndex, address newPayee);
+    event SealedTerms(
+        uint256 indexed songId, uint256 indexed writerIndex, address indexed sender, bytes kemCiphertext, bytes box
+    );
 
-    constructor(uint256 _challengeBond, address _arbiter) {
+    constructor(
+        uint256 _challengeBond,
+        address _arbiter,
+        uint256 _challengeWindow,
+        uint256 _counterWindow,
+        uint256 _payeeNotice,
+        string memory _nativeChainId
+    ) {
+        require(_arbiter != address(0) && _challengeBond > 0, "bad config");
         challengeBond = _challengeBond;
         arbiter = _arbiter;
+        CHALLENGE_WINDOW = _challengeWindow;
+        COUNTER_WINDOW = _counterWindow;
+        PAYEE_NOTICE = _payeeNotice;
+        nativeChainId = _nativeChainId;
     }
 
     // ------------------------------------------------------------------
@@ -90,14 +115,15 @@ contract CreditsSplit {
     // ------------------------------------------------------------------
 
     /// @notice Register a song and its writers. Live only once every writer signs.
+    /// @dev Ids are assigned by the contract, so a registration cannot be
+    ///      front-run onto a chosen id.
     function register(
-        uint256 songId,
         bytes32 audioHash,
         bytes32 fpCommit,
         address[] calldata payees,
         uint32[] calldata sharesBps
-    ) external {
-        require(songs[songId].registeredAt == 0, "exists");
+    ) external returns (uint256 songId) {
+        songId = ++songCount;
         uint256 n = payees.length;
         require(n > 0 && n == sharesBps.length && n <= 16, "bad writers");
         uint256 total;
@@ -131,22 +157,34 @@ contract CreditsSplit {
         );
     }
 
-    /// @notice A writer adds their post-quantum signature. The chain's registered
-    ///         ML-DSA-87 key for the caller is fetched and must verify the sheet.
-    function sign(uint256 songId, uint256 writerIndex, bytes calldata signature) external {
+    /// @notice The bytes a QoreX wallet actually signs for `data`.
+    function walletSignBytes(bytes memory data) public view returns (bytes memory) {
+        return abi.encodePacked(WALLET_DOMAIN, nativeChainId, "|", data);
+    }
+
+    /// @dev `who` must hold a registered, possession-proven ML-DSA-87 key on
+    ///      QoreChain, and `signature` must verify over `data` (raw) or over the
+    ///      wallet framing of `data`.
+    function _requirePqAuth(address who, bytes memory data, bytes calldata signature, bool viaWallet) internal view {
+        (bool reg, uint8 alg, bytes memory pub, bool poss) = PQC_STATUS.pqcKeyStatus(who);
+        require(reg && poss && alg == ALG_ML_DSA_87, "no PQ key");
+        require(PQC_VERIFY.pqcVerify(pub, signature, viaWallet ? walletSignBytes(data) : data), "bad PQ sig");
+    }
+
+    /// @notice Add a writer's post-quantum signature. Anyone may submit it (a
+    ///         relayer pays the gas); only the writer's registered ML-DSA-87
+    ///         key can produce a signature that verifies.
+    function sign(uint256 songId, uint256 writerIndex, bytes calldata signature, bool viaWallet) external {
         Song storage s = songs[songId];
         require(s.registeredAt != 0, "no song");
+        require(writerIndex < s.writerCount, "not this writer");
         Writer storage w = writerOf[songId][writerIndex];
-        require(w.payee == msg.sender, "not this writer");
         require(!w.hasSigned, "signed");
-
-        (bool reg, uint8 alg, bytes memory pub, bool poss) = PQC_STATUS.pqcKeyStatus(msg.sender);
-        require(reg && poss && alg == ALG_ML_DSA_87, "no PQ key");
-        require(PQC_VERIFY.pqcVerify(pub, signature, splitSignBytes(songId)), "bad PQ sig");
+        _requirePqAuth(w.payee, splitSignBytes(songId), signature, viaWallet);
 
         w.hasSigned = true;
         s.signedCount += 1;
-        emit Signed(songId, writerIndex, msg.sender);
+        emit Signed(songId, writerIndex, w.payee);
         if (s.signedCount == s.writerCount) {
             s.liveAt = uint64(block.timestamp);
             emit Live(songId, s.liveAt);
@@ -226,6 +264,7 @@ contract CreditsSplit {
         Song storage sOld = songs[oldId];
         require(sNew.registeredAt != 0 && sOld.liveAt != 0, "no songs");
         require(!sNew.frozen, "frozen");
+        require(!sOld.frozen, "old frozen");
         require(sOld.liveAt < sNew.registeredAt, "old not earlier");
         require(fpNew.commit() == sNew.fpCommit, "new fp mismatch");
         require(fpOld.commit() == sOld.fpCommit, "old fp mismatch");
@@ -265,6 +304,7 @@ contract CreditsSplit {
         Song storage sOld = songs[oldId];
         require(sNew.registeredAt != 0 && sOld.liveAt != 0, "no songs");
         require(!sNew.frozen, "frozen");
+        require(!sOld.frozen, "old frozen");
         require(sOld.liveAt < sNew.registeredAt, "old not earlier");
         require(fpOld.commit() == sOld.fpCommit, "old fp mismatch");
         require(variantFp.berBps(fpOld, offset) < BER_THRESHOLD_BPS, "variant no match");
@@ -277,19 +317,25 @@ contract CreditsSplit {
             bond: msg.value,
             resolveAt: uint64(block.timestamp + COUNTER_WINDOW),
             disputed: false,
-            resolved: false
+            resolved: false,
+            disputer: address(0)
         });
         emit VariantOpened(challengeId, newId, oldId);
     }
 
-    /// @notice The copy's registrant (or anyone) marks a variant challenge as
-    ///         disputed — it then cannot auto-resolve and goes to the arbiter.
-    function disputeVariant(uint256 challengeId) external {
+    /// @notice A writer of the challenged copy disputes, posting a matching
+    ///         bond. The challenge then cannot auto-resolve and goes to the
+    ///         arbiter; the loser's bond goes to the winner.
+    function disputeVariant(uint256 challengeId, uint256 writerIndex) external payable {
         VariantChallenge storage c = variantChallenges[challengeId];
         require(!c.resolved && c.resolveAt != 0, "no challenge");
+        require(!c.disputed, "already disputed");
         require(block.timestamp <= c.resolveAt, "window closed");
+        require(msg.value == challengeBond, "bad bond");
+        require(writerIndex < songs[c.newId].writerCount && writerOf[c.newId][writerIndex].payee == msg.sender, "not a writer");
         c.disputed = true;
-        emit VariantDisputed(challengeId);
+        c.disputer = msg.sender;
+        emit VariantDisputed(challengeId, msg.sender);
     }
 
     /// @notice After the window, an undisputed variant challenge freezes the copy
@@ -313,12 +359,13 @@ contract CreditsSplit {
         VariantChallenge storage c = variantChallenges[challengeId];
         require(!c.resolved && c.disputed, "not disputed");
         c.resolved = true;
+        uint256 pot = c.bond + challengeBond; // both bonds
         if (challengerWins) {
             _freeze(c.newId, c.oldId);
-            balance[c.challenger] += c.bond;
+            balance[c.challenger] += pot;
             emit VariantResolved(challengeId, true);
         } else {
-            balance[writerOf[c.newId][0].payee] += c.bond; // slash to the challenged song
+            balance[c.disputer] += pot; // false challenge: the accused writer takes both bonds
             emit VariantResolved(challengeId, false);
         }
     }
@@ -333,24 +380,24 @@ contract CreditsSplit {
         returns (bytes memory)
     {
         return abi.encodePacked(
-            PAYEE_DOMAIN, block.chainid, address(this), songId, writerIndex, newPayee
+            PAYEE_DOMAIN, block.chainid, address(this), songId, writerIndex, newPayee, payeeNonce[songId][writerIndex]
         );
     }
 
-    /// @notice Request a payout-address change. Requires the writer's ML-DSA-87
-    ///         signature — a leaked classical key alone cannot do this.
+    /// @notice Request a payout-address change. Requires the current payee's
+    ///         ML-DSA-87 signature — a leaked classical key alone cannot do this.
     function requestPayeeChange(
         uint256 songId,
         uint256 writerIndex,
         address newPayee,
-        bytes calldata signature
+        bytes calldata signature,
+        bool viaWallet
     ) external {
+        require(writerIndex < songs[songId].writerCount, "not this writer");
         Writer storage w = writerOf[songId][writerIndex];
-        require(w.payee == msg.sender, "not this writer");
         require(newPayee != address(0), "zero payee");
-        (bool reg, uint8 alg, bytes memory pub, bool poss) = PQC_STATUS.pqcKeyStatus(msg.sender);
-        require(reg && poss && alg == ALG_ML_DSA_87, "no PQ key");
-        require(PQC_VERIFY.pqcVerify(pub, signature, payeeSignBytes(songId, writerIndex, newPayee)), "bad PQ sig");
+        _requirePqAuth(w.payee, payeeSignBytes(songId, writerIndex, newPayee), signature, viaWallet);
+        payeeNonce[songId][writerIndex] += 1;
         uint64 applyAt = uint64(block.timestamp + PAYEE_NOTICE);
         pendingPayee[songId][writerIndex] = PendingPayee({newPayee: newPayee, applyAt: applyAt});
         emit PayeeChangeRequested(songId, writerIndex, newPayee, applyAt);
@@ -363,6 +410,24 @@ contract CreditsSplit {
         emit PayeeChanged(songId, writerIndex, p.newPayee);
         delete pendingPayee[songId][writerIndex];
     }
+    // ------------------------------------------------------------------
+    // Sealed deal terms — ML-KEM-1024
+    // ------------------------------------------------------------------
+
+    /// @notice Post deal terms sealed to one writer's ML-KEM-1024 key (registered
+    ///         on QoreChain via MsgRegisterKEMKey). Sealing and opening happen in
+    ///         the client; the chain only carries ciphertext. Nothing is stored.
+    /// @param kemCiphertext ML-KEM-1024 encapsulation (1568 bytes)
+    /// @param box AES-256-GCM nonce ++ ciphertext ++ tag of the terms
+    function postSealedTerms(uint256 songId, uint256 writerIndex, bytes calldata kemCiphertext, bytes calldata box)
+        external
+    {
+        require(writerIndex < songs[songId].writerCount, "not this writer");
+        require(kemCiphertext.length == 1568, "bad kem ciphertext");
+        require(box.length > 28 && box.length <= 4096, "bad box");
+        emit SealedTerms(songId, writerIndex, msg.sender, kemCiphertext, box);
+    }
+
     /// @notice Public bit-error-rate (basis points) between two fingerprints at
     ///         an alignment. Lets anyone — a UI, or an offline judge script —
     ///         reproduce a match decision the contract would make.

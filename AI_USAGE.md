@@ -24,6 +24,10 @@ The model's output is **a draft, not an authorization**:
   funds or change a payout address (that needs a writer's post-quantum
   signature on-chain).
 
+## Model
+
+`anthropic/claude-sonnet-5.5` through OpenRouter (`web/ai.mjs`; set `OPENROUTER_API_KEY`, optionally `CREDITS_AI_MODEL`). Temperature 0, JSON-only output, shares re-checked to sum to exactly 10000 bps.
+
 ## What the model is NOT used for
 
 - Not for deciding ownership, catching copies, or computing fingerprints — those

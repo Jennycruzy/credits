@@ -1,103 +1,118 @@
 # CREDITS
 
-**Post-quantum song ownership, licensing, and copy-catching — on QoreChain.**
+**Post-quantum song ownership, licensing and copy-catching — on QoreChain.**
 
-A thief stole $23 million in song royalties, and the real writers spent years proving the songs were theirs. CREDITS makes that proof instant: co-writers sign who owns a song with post-quantum keys, and when a thief registers a copy — even re-encoded or re-pitched — the contract catches it by the song's own sound and sends the stolen money back, in one transaction.
+A scheme took an estimated $20.8–23 million in YouTube royalties by claiming about 50,000 songs it didn't own, and the real writers had to prove, song by song, that the music was theirs. CREDITS makes that proof instant. Co-writers sign who owns a song with post-quantum keys. When a thief uploads a copy — re-encoded, trimmed, even re-pitched — the contract catches it **by the song's own sound** and sends the money it earned back to the real writers.
 
-- **Live demo:** https://credits.38-49-216-59.sslip.io
-- **Network:** QoreChain Diana testnet (EVM chain 9800)
+- **Live demo:** https://credits.38-49-216-59.sslip.io/app
 - **Demo video:** https://credits.38-49-216-59.sslip.io/credits-demo.mp4
-- **Contract:** [`0xb891da177a96a03cd91425e5c392212bc6dec996`](https://testnet.qorescan.com/address/0xb891da177a96a03cd91425e5c392212bc6dec996)
+- **Network:** QoreChain Diana testnet (EVM chain 9800)
+- **Contract:** [`0x7fd96cb21d20f08f2d8b580eae2b600d4af95a85`](https://testnet.qorescan.com/address/0x7fd96cb21d20f08f2d8b580eae2b600d4af95a85)
 
-### Testnet addresses (QoreChain Diana)
+## Check it yourself in under a minute
+
+```bash
+python3 judge.py        # plain Python 3, no keys, no packages
+```
+
+It talks to the live contract and checks, from scratch:
+
+| | Check | Result |
+|---|---|---|
+| 1 | On-chain fingerprint maths == an independent matcher, to the bit; a tiny overlap can never fake a match | 12/12 exact |
+| 2 | The original's on-chain `audioHash` and `fpCommit` are the real audio and fingerprint in this repo | keccak equal |
+| 3 | On that audio the contract catches the re-upload, misses the pitched copy on its own fingerprint, catches the pitch-corrected one, and does not match an unrelated song | 3.69% · 42.22% · 3.00% · 39.63% |
+| 4 | The original is live, signed by 2 of 2 writers with ML-DSA-87 | live |
+| 5 | QoreChain's `pqcVerify` precompile accepts a genuine ML-DSA-87 signature and rejects 8 forgeries (vectors from an independent library) | 0 accepted |
+| 6 | The demo writer's EVM window lists **only** this contract | scoped |
+| 7 | With `fpcalc` installed: the published audio re-fingerprints to the committed fingerprints | identical |
+
+Then open the [live demo](https://credits.38-49-216-59.sslip.io/app) — every button is a real transaction.
+
+## What happens
+
+1. **Sign.** Co-writers sign the split sheet — the song's audio hash, its acoustic-fingerprint commitment, each writer's share and payout address — with their ML-DSA-87 keys. The contract fetches each writer's registered key with `pqcKeyStatus` (`0x…0A02`) and checks the signature with `pqcVerify` (`0x…0A01`). The song is live only when every writer has signed. Anyone may relay a signature, so a writer can sign straight from the **QoreX** wallet and pay no gas.
+2. **License.** Anyone pays to license a song and the money splits to the writers in the same transaction. A brand-new registration's income waits in escrow for 72 hours.
+3. **Catch.**
+   - **The re-upload — trustless, one transaction.** The copy's own fingerprint still matches. The contract compares the two fingerprints itself (bit-error-rate below 30% over at least 64 aligned frames, ~8 s of audio), freezes the copy and sends its escrow to the real writers.
+   - **The pitched copy — bonded, checkable by anyone.** Pitch and speed changes move the fingerprint, and a chain cannot listen to audio. A challenger posts the pitch-corrected fingerprint with a bond; the contract checks that it matches the original. Anyone can rebuild that fingerprint from the copy's published audio (the app has a **Check** button that does exactly this). If no writer of the copy disputes within the window (24 h in production; 3 minutes of block time on the demo deployment), the copy freezes and its money goes to the real writers. A dispute needs a matching bond, and the loser's bond goes to the winner.
+4. **Seal the side letter.** Deal terms are sealed **in the browser** to a writer's ML-KEM-1024 key, registered on QoreChain with `MsgRegisterKEMKey`. Only ciphertext goes on-chain (the `SealedTerms` event).
+5. **Draft with AI.** A model turns a messy co-writing agreement into a draft split sheet. It never signs and never moves money — see [`AI_USAGE.md`](AI_USAGE.md).
+
+The demo audio is original music composed for this project ([`audio/compose.py`](audio/compose.py)); the copies are made from it with ffmpeg.
+
+## QoreChain features used
+
+| Feature | Where |
+|---|---|
+| `pqcVerify` precompile (ML-DSA-87) | every split-sheet signature and payout change — `CreditsSplit._requirePqAuth` |
+| `pqcKeyStatus` precompile | the contract reads each writer's registered, possession-proven key |
+| Scoped EVM window (`MsgOpenEVMWindow`, `allowedTargets` + value cap) | every EVM transaction the demo writers send is confined to this contract — `web/lib.mjs ensureWindow` |
+| Hybrid ML-DSA-87 transactions + PQC key registration with proof of possession | `@qorechain/sdk` `EthNativeSigner`, `buildRegisterPqcKeyMsg` |
+| ML-KEM-1024 (`MsgRegisterKEMKey`) | sealed deal terms, sealed client-side |
+| QoreX wallet (`signArbitrary`, `qorechain-msg-v1` framing) | writers sign from their own wallet — `walletSignBytes` |
+
+## Post-quantum security — try to break it
+
+The promise: **a stolen classical key cannot forge who owns a song or where its money goes.** Each attack runs live from the app's *Try to break it* panel, and from the command line:
+
+```bash
+cd web && npm ci
+npm run attacks          # the seven live attacks below
+npm run fuzz             # 300 forged/malformed signatures vs pqcVerify, differential against @noble/post-quantum (read-only)
+```
+
+| Attack | Result on testnet |
+|---|---|
+| 24 forged ML-DSA-87 signatures (bit flips, wrong message, truncated, empty, another key) | all return false from `pqcVerify` |
+| Redirect a writer's payout with a real ECDSA signature from her leaked classical key | contract reverts: `bad PQ sig` |
+| Classical-only transaction from the writer's PQ account | chain refuses, code 20 |
+| Attach the attacker's own ML-DSA-87 key to the writer's transaction | chain refuses: hybrid PQC signature verification failed |
+| Use the writer's EVM window to pay anyone else | refused: not an allowed recipient |
+| Move more than the window's cap | refused: window does not admit it |
+| Register an all-zero ("see-through") ML-KEM key | chain refuses, code 251 |
+| Differential fuzz, 300 cases | 0 accepted, 0 disagreements with the reference library |
+
+## The contract
+
+[`src/CreditsSplit.sol`](src/CreditsSplit.sol) — registration (ids assigned by the contract), PQ-signed split sheets (raw or QoreX-framed), the licence desk and escrow, Tier-A and bonded Tier-B challenges, ML-DSA-authorised payout changes (72-hour notice, per-writer nonce), sealed-terms mailbox, public `quoteBer`. [`src/lib/Fingerprint.sol`](src/lib/Fingerprint.sol) — keccak commitment and on-chain bit-error-rate (multiply-free SWAR popcount, 64-frame minimum overlap).
+
+```bash
+forge test               # 28 tests
+```
+
+## Testnet addresses (QoreChain Diana)
 
 | Role | qor1 address | EVM address |
 |---|---|---|
-| CreditsSplit contract | `qor1hzga59m6j6srekg5yhju8y3p90rdajvkul5t5y` | `0xb891da177a96a03cd91425e5c392212bc6dec996` |
+| CreditsSplit contract | `qor10lvkevsayrcg7tvttq82u2mqp490jk598valvc` | `0x7fd96cb21d20f08f2d8b580eae2b600d4af95a85` |
 | Demo writer Ada | `qor1zmxjrcwqp6578r6pl0hvfkd0ejlg5hnsxkukwj` | `0x16cd21e1C00eA9e38f41fBeec4D9aFccBe8A5E70` |
 | Demo writer Blake | `qor1yl5hp5h4vaqfhpm7flqryz79y5jhu0arvnjzxn` | `0x27E970d2f567409B877e4Fc0320Bc525257E3fA3` |
-| Demo copier (registers the stolen copy) | `qor1e75vque59yn4thf7ugeumal4psv5h4mu5xkkw5` | `0xcFA8C07334292755DD3EE233cDf7f50C194bd77C` |
+| Demo thief (registers the copies) | `qor1e75vque59yn4thf7ugeumal4psv5h4mu5xkkw5` | `0xcFA8C07334292755DD3EE233cDf7f50C194bd77C` |
 
-## Why this is real, not a mock-up
+## Run the demo yourself
 
-- **It catches real thieves.** On 24 real Creative Commons songs the acoustic fingerprint caught **212 of 216** copies (re-encoded, trimmed, noisier, sped up, re-pitched) with **zero** false matches across 552 unrelated pairs. A plain exact-hash registry — the shape other projects build — catches **0**. (`results/fingerprint.json`)
-- **The post-quantum guarantees hold.** Seven of them, verified on the live testnet with real transactions (see *Post-quantum security*).
-- **Every demo action is a real transaction.** The live site drives the deployed contract; nothing is faked.
-
-## How it works
-
-1. **Sign.** Co-writers sign the split sheet — title, the song's acoustic fingerprint commitment, each writer's share and payout address — with their ML-DSA-87 key. The contract verifies every signature on-chain with QoreChain's `pqcVerify` (`0x…0A01`) and `pqcKeyStatus` (`0x…0A02`) precompiles. A song is live only when all writers have signed.
-2. **License.** Anyone licenses a song; the payment splits to the writers in the same transaction. Income for a brand-new registration waits in escrow during a 72-hour challenge window; established songs pay out instantly.
-3. **Catch.** Register a copy and anyone can challenge it:
-   - **Tier A (trustless, instant):** a re-encode/trim/noise copy's own fingerprint already matches. The contract compares the two fingerprints on-chain (bit-error-rate under 0.30) and, if the copy is newer, freezes it and redirects its money to the real writers — now.
-   - **Tier B (optimistic, bonded):** a pitch/speed copy needs a normalised fingerprint that the chain can't derive from audio. The challenger posts it with a bond; anyone can recompute it from the copy's pinned audio within a 24-hour window to slash a false claim. Unchallenged, the freeze executes.
-
-## Post-quantum security
-
-CREDITS is a signed-ownership registry, so a stolen *classical* key must not be able to forge anything. Verified live on the testnet (harness reproducible from the project's scripts):
-
-| Guarantee | Result |
-|---|---|
-| Signature-verify precompile — 785 forgery attempts | all rejected |
-| Classical-only transaction from a post-quantum account | rejected (code 20) |
-| Substitute the attacker's own post-quantum key | rejected (code 21) |
-| Scoped EVM window — out-of-scope target / over cap | both rejected |
-| Degenerate ML-KEM-1024 sealing key | rejected server-side |
-
-In the contract itself: a payout-address change requires the writer's ML-DSA-87 signature (`requestPayeeChange`), so a leaked classical key alone cannot redirect a writer's money — and the live demo lets you try.
-
-## Contracts
-
-- `src/CreditsSplit.sol` — registration, PQ-signed split sheets, the licence desk + vault, Tier A / Tier B challenges, ML-DSA-authorized payee change, and a public `quoteBer` view.
-- `src/lib/Fingerprint.sol` — keccak commitment + on-chain bit-error-rate (multiply-free SWAR popcount).
-- `src/interfaces/IQorePQC.sol` — the `pqcVerify` / `pqcKeyStatus` precompile interface.
+Needs Node 20+, Foundry, `ffmpeg` and `fpcalc` (Chromaprint).
 
 ```bash
-forge test        # 18 tests, including exact on-chain BER values
+forge build
+cd web && npm ci
+CREDITS_MNEMONIC="<funded qor1 testnet mnemonic>" npm run setup-demo   # fingerprints the audio, deploys, registers + signs the original, registers ML-KEM keys
+npm start                                                               # http://127.0.0.1:8812
 ```
 
-## Run the demo server
+## Design choices
 
-The live site is `web/server.mjs`, built on the QoreChain TypeScript SDK (`@qorechain/sdk`: hybrid ML-DSA-87 signing, PQC key registration with proof of possession, scoped EVM windows), `viem` and `@cosmjs/proto-signing`.
-
-```bash
-cd web
-npm ci
-CREDITS_MNEMONIC="<funded qor1 testnet mnemonic>" npm run setup-demo   # creates demo writers, registers their PQC keys, registers the original song
-npm start                                                               # http://localhost:8812
-```
-
-## Judge it yourself (offline, under 90 s)
-
-```bash
-python3 judge.py
-```
-
-`judge.py` talks to the live contract over plain JSON-RPC and checks, from scratch, that:
-- the on-chain fingerprint BER equals an independent off-chain matcher — **to the bit** (12/12 random pairs),
-- a re-encode-style copy matches and an unrelated song does not,
-- the original song is live on-chain with its two co-writers,
-- the measured fingerprint catch rates hold (`results/fingerprint.json`).
-
-*(This cross-check caught a real popcount bug during development — the on-chain BER was wrong while matches still passed directionally. It's fixed, and the exact-value check guards it.)*
-
-## AI
-
-The model drafts a split sheet from a messy agreement; writers review, edit and sign. The model never signs and never moves money — fingerprints and contract rules decide. See `AI_USAGE.md`.
-
-## Honest limits
-
-- **First-to-file:** a thief who registers the real song before the true writers wins until off-chain evidence overturns it — the same as any registry. CREDITS's edge is the dated post-quantum signatures plus the fingerprint, which win the dispute faster.
-- **Tier B is optimistic, not trustless:** pitch/speed catches rely on a bonded challenge + public recompute, because audio→fingerprint can't run on-chain. Tier A is fully on-chain.
-- Testnet royalties are self-funded test payments; the mechanism, not the volume, is the point.
+- **First to file.** If a thief registers the real song before its writers do, the thief's sheet is the earlier one until off-chain evidence settles it — true of any registry. CREDITS's dated post-quantum signatures and fingerprints make that dispute short.
+- **Two tiers, on purpose.** Matching a re-upload is pure arithmetic, so the contract does it alone. Undoing a pitch change needs the audio, so that claim is bonded and anyone can recompute it before it executes.
+- **Short windows on the demo deployment** so a visitor can watch a bonded challenge close; production values are 72 h escrow and 24 h dispute.
 
 ## Sources
 
-- U.S. DOJ, MediaMuv / Y.T. royalty fraud indictment.
+- U.S. Department of Justice — MediaMuv YouTube royalty-fraud indictment.
 - Songtrust — how split sheets work; royalties withheld during a split dispute.
-- Techdirt — Content ID claims on Dan Bull's music.
-- Mechanical Licensing Collective — unmatched royalties.
+- The Mechanical Licensing Collective — unmatched royalties.
 
 ## License
 
-MIT.
+[MIT](LICENSE).

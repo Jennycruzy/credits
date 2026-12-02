@@ -4,7 +4,6 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {CreditsSplit} from "../src/CreditsSplit.sol";
 import {IQorePQC} from "../src/interfaces/IQorePQC.sol";
-import {Fingerprint} from "../src/lib/Fingerprint.sol";
 
 contract CreditsSplitTest is Test {
     CreditsSplit credits;
@@ -16,24 +15,23 @@ contract CreditsSplitTest is Test {
     address bob = makeAddr("bob");
     address payer = makeAddr("payer");
     address thief = makeAddr("thief");
+    address relayer = makeAddr("relayer");
     uint256 constant BOND = 1 ether;
+    bytes constant PUB = hex"abcd";
 
     function setUp() public {
-        credits = new CreditsSplit(BOND, arbiter);
+        credits = new CreditsSplit(BOND, arbiter, 72 hours, 24 hours, 72 hours, "qorechain-diana");
         // Default: every account has a valid, possession-proven ML-DSA-87 key,
         // and every PQ signature verifies. Individual tests override these.
         _mockKey(true);
         _mockVerify(true);
         vm.deal(payer, 100 ether);
         vm.deal(thief, 100 ether);
+        vm.deal(alice, 100 ether);
     }
 
     function _mockKey(bool ok) internal {
-        vm.mockCall(
-            STATUS,
-            abi.encodeWithSelector(IQorePQC.pqcKeyStatus.selector),
-            abi.encode(ok, uint8(1), bytes(hex"abcd"), ok)
-        );
+        vm.mockCall(STATUS, abi.encodeWithSelector(IQorePQC.pqcKeyStatus.selector), abi.encode(ok, uint8(1), PUB, ok));
     }
 
     function _mockVerify(bool ok) internal {
@@ -60,21 +58,35 @@ contract CreditsSplitTest is Test {
         return keccak256(abi.encodePacked(f));
     }
 
-    function _registerAndSign(uint256 id, uint32[] memory fp) internal {
+    function _register(uint32[] memory fp) internal returns (uint256 id) {
         (address[] memory p, uint32[] memory s) = _twoWriters();
-        credits.register(id, keccak256("audio"), _commit(fp), p, s);
-        vm.prank(alice);
-        credits.sign(id, 0, hex"1111");
-        vm.prank(bob);
-        credits.sign(id, 1, hex"2222");
+        id = credits.register(keccak256("audio"), _commit(fp), p, s);
+    }
+
+    function _registerAndSign(uint32[] memory fp) internal returns (uint256 id) {
+        id = _register(fp);
+        credits.sign(id, 0, hex"1111", false);
+        credits.sign(id, 1, hex"2222", false);
+    }
+
+    function _frozen(uint256 id) internal view returns (bool f) {
+        (,,,,, f,,,) = credits.songs(id);
     }
 
     // ---- registration + signing ----
 
     function test_register_and_golive() public {
-        _registerAndSign(1, _fp(1));
-        (,,,, uint64 liveAt,,,,) = credits.songs(1);
+        uint256 id = _registerAndSign(_fp(1));
+        (,,,, uint64 liveAt,,,,) = credits.songs(id);
         assertGt(liveAt, 0, "should be live");
+    }
+
+    function test_register_assigns_ids_cannot_be_frontrun() public {
+        // fix: ids come from the contract, so nobody can squat a chosen id
+        assertEq(_register(_fp(1)), 1);
+        vm.prank(thief);
+        assertEq(_register(_fp(2)), 2);
+        assertEq(_register(_fp(3)), 3);
     }
 
     function test_register_rejects_bad_shares() public {
@@ -83,56 +95,80 @@ contract CreditsSplitTest is Test {
         p[0] = alice;
         s[0] = 9999;
         vm.expectRevert("shares != 100%");
-        credits.register(1, keccak256("a"), bytes32("fp"), p, s);
+        credits.register(keccak256("a"), bytes32("fp"), p, s);
     }
 
     function test_sign_requires_pq_key() public {
-        (address[] memory p, uint32[] memory s) = _twoWriters();
-        credits.register(1, keccak256("a"), bytes32("fp"), p, s);
+        uint256 id = _register(_fp(1));
         _mockKey(false);
-        vm.prank(alice);
         vm.expectRevert("no PQ key");
-        credits.sign(1, 0, hex"1111");
+        credits.sign(id, 0, hex"1111", false);
     }
 
     function test_sign_rejects_bad_signature() public {
-        (address[] memory p, uint32[] memory s) = _twoWriters();
-        credits.register(1, keccak256("a"), bytes32("fp"), p, s);
+        uint256 id = _register(_fp(1));
         _mockVerify(false);
-        vm.prank(alice);
         vm.expectRevert("bad PQ sig");
-        credits.sign(1, 0, hex"1111");
+        credits.sign(id, 0, hex"1111", false);
     }
 
-    function test_sign_wrong_writer() public {
-        (address[] memory p, uint32[] memory s) = _twoWriters();
-        credits.register(1, keccak256("a"), bytes32("fp"), p, s);
-        vm.prank(bob);
+    function test_sign_checks_the_writers_own_key() public {
+        // the key looked up is the WRITER's, whoever relays the transaction
+        uint256 id = _register(_fp(1));
+        vm.expectCall(STATUS, abi.encodeCall(IQorePQC.pqcKeyStatus, (alice)));
+        vm.prank(relayer);
+        credits.sign(id, 0, hex"1111", false);
+    }
+
+    function test_sign_rejects_unknown_writer_index() public {
+        uint256 id = _register(_fp(1));
         vm.expectRevert("not this writer");
-        credits.sign(1, 0, hex"1111");
+        credits.sign(id, 2, hex"1111", false);
+    }
+
+    function test_sign_twice_reverts() public {
+        uint256 id = _register(_fp(1));
+        credits.sign(id, 0, hex"1111", false);
+        vm.expectRevert("signed");
+        credits.sign(id, 0, hex"1111", false);
+    }
+
+    function test_sign_via_wallet_verifies_wallet_framing() public {
+        // QoreX signs "qorechain-msg-v1|<chainId>|" ++ data. Only that exact
+        // framing verifies when viaWallet = true; the raw bytes do not.
+        uint256 id = _register(_fp(1));
+        _mockVerify(false);
+        bytes memory framed = abi.encodePacked("qorechain-msg-v1|", "qorechain-diana", "|", credits.splitSignBytes(id));
+        assertEq(credits.walletSignBytes(credits.splitSignBytes(id)), framed);
+        vm.mockCall(VERIFY, abi.encodeCall(IQorePQC.pqcVerify, (PUB, hex"1111", framed)), abi.encode(true));
+        vm.expectRevert("bad PQ sig");
+        credits.sign(id, 0, hex"1111", false);
+        credits.sign(id, 0, hex"1111", true);
+        (,, bool signed) = credits.writerOf(id, 0);
+        assertTrue(signed);
     }
 
     // ---- licensing ----
 
     function test_license_in_window_escrows_then_settles() public {
-        _registerAndSign(1, _fp(1));
+        uint256 id = _registerAndSign(_fp(1));
         vm.prank(payer);
-        credits.license{value: 10 ether}(1);
-        (,,,,,,,, uint256 escrow) = credits.songs(1);
+        credits.license{value: 10 ether}(id);
+        (,,,,,,,, uint256 escrow) = credits.songs(id);
         assertEq(escrow, 10 ether, "escrowed");
         assertEq(credits.balance(alice), 0);
 
         vm.warp(block.timestamp + 73 hours);
-        credits.settleEscrow(1);
+        credits.settleEscrow(id);
         assertEq(credits.balance(alice), 6 ether);
         assertEq(credits.balance(bob), 4 ether);
     }
 
     function test_license_after_window_instant_split_and_withdraw() public {
-        _registerAndSign(1, _fp(1));
+        uint256 id = _registerAndSign(_fp(1));
         vm.warp(block.timestamp + 73 hours);
         vm.prank(payer);
-        credits.license{value: 10 ether}(1);
+        credits.license{value: 10 ether}(id);
         assertEq(credits.balance(alice), 6 ether);
 
         uint256 before = alice.balance;
@@ -142,151 +178,217 @@ contract CreditsSplitTest is Test {
     }
 
     function test_license_rejects_frozen() public {
-        _setupCopyAndFreeze();
+        uint256 copy = _setupCopyAndFreeze();
         vm.prank(payer);
         vm.expectRevert("not licensable");
-        credits.license{value: 1 ether}(2);
+        credits.license{value: 1 ether}(copy);
     }
 
     // ---- Tier A challenge ----
 
     function test_challengeDirect_freezes_copy_and_redirects() public {
         uint32[] memory fp = _fp(7);
-        _registerAndSign(1, fp); // original, live at t0
+        uint256 orig = _registerAndSign(fp);
         vm.warp(block.timestamp + 1 hours);
-        _registerAndSign(2, fp); // exact copy, registered later
-        // copy earns in its window
+        uint256 copy = _registerAndSign(fp);
         vm.prank(payer);
-        credits.license{value: 5 ether}(2);
+        credits.license{value: 5 ether}(copy);
 
-        credits.challengeDirect(2, 1, 0, fp, fp);
-        (,,,,, bool frozen,,,) = credits.songs(2);
-        assertTrue(frozen, "copy frozen");
-        // the copy's escrow went to the ORIGINAL writers
+        credits.challengeDirect(copy, orig, 0, fp, fp);
+        assertTrue(_frozen(copy), "copy frozen");
         assertEq(credits.balance(alice), 3 ether);
         assertEq(credits.balance(bob), 2 ether);
     }
 
     function test_challengeDirect_rejects_non_match() public {
-        _registerAndSign(1, _fp(1));
+        uint256 orig = _registerAndSign(_fp(1));
         vm.warp(block.timestamp + 1 hours);
         uint32[] memory other = _fp(999);
-        _registerAndSign(2, other);
+        uint256 copy = _registerAndSign(other);
         vm.expectRevert("no match");
-        credits.challengeDirect(2, 1, 0, other, _fp(1));
+        credits.challengeDirect(copy, orig, 0, other, _fp(1));
+    }
+
+    function test_tiny_overlap_cannot_fake_a_match() public {
+        // fix: an honest, unrelated later song whose LAST frame happens to equal
+        // the original's FIRST frame. At offset -63 only that one frame overlaps
+        // (BER 0). Without a minimum overlap this froze an innocent song.
+        uint32[] memory a = _fp(1);
+        uint32[] memory b = _fp(2);
+        b[63] = a[0];
+        uint256 orig = _registerAndSign(a);
+        vm.warp(block.timestamp + 1 hours);
+        uint256 honest = _registerAndSign(b);
+        assertEq(credits.quoteBer(b, a, -63), 10000, "1-frame overlap is never a match");
+        vm.expectRevert("no match");
+        credits.challengeDirect(honest, orig, -63, b, a);
+        assertFalse(_frozen(honest));
+    }
+
+    function test_frozen_song_cannot_be_used_to_challenge() public {
+        // fix: a caught copy must not be able to freeze later songs
+        uint32[] memory fp = _fp(7);
+        uint256 orig = _registerAndSign(fp);
+        vm.warp(block.timestamp + 1 hours);
+        uint256 copy1 = _registerAndSign(fp);
+        credits.challengeDirect(copy1, orig, 0, fp, fp);
+        vm.warp(block.timestamp + 1 hours);
+        uint256 later = _registerAndSign(fp);
+        vm.expectRevert("old frozen");
+        credits.challengeDirect(later, copy1, 0, fp, fp);
     }
 
     function test_challengeDirect_rejects_old_not_earlier() public {
         uint32[] memory fp = _fp(5);
-        _registerAndSign(2, fp); // "new" registered first
+        uint256 first = _registerAndSign(fp);
         vm.warp(block.timestamp + 1 hours);
-        _registerAndSign(1, fp);
+        uint256 second = _registerAndSign(fp);
         vm.expectRevert("old not earlier");
-        credits.challengeDirect(2, 1, 0, fp, fp);
+        credits.challengeDirect(first, second, 0, fp, fp);
     }
 
     function test_challengeDirect_rejects_wrong_fp_bytes() public {
         uint32[] memory fp = _fp(3);
-        _registerAndSign(1, fp);
+        uint256 orig = _registerAndSign(fp);
         vm.warp(block.timestamp + 1 hours);
-        _registerAndSign(2, fp);
+        uint256 copy = _registerAndSign(fp);
         vm.expectRevert("new fp mismatch");
-        credits.challengeDirect(2, 1, 0, _fp(111), fp);
+        credits.challengeDirect(copy, orig, 0, _fp(111), fp);
     }
 
-    // ---- Tier B challenge (optimistic) ----
+    // ---- Tier B challenge (optimistic, bonded) ----
+
+    function _variantSetup() internal returns (uint256 orig, uint256 copy, uint256 cid) {
+        uint32[] memory fp = _fp(7);
+        orig = _registerAndSign(fp);
+        vm.warp(block.timestamp + 1 hours);
+        copy = _registerAndSign(_fp(42)); // pitched copy: its own fp differs
+        vm.prank(payer);
+        credits.license{value: 4 ether}(copy);
+        vm.prank(thief);
+        cid = credits.challengeVariant{value: BOND}(copy, orig, 0, fp, fp);
+    }
 
     function test_variant_resolves_after_window() public {
-        uint32[] memory fp = _fp(7);
-        _registerAndSign(1, fp);
-        vm.warp(block.timestamp + 1 hours);
-        _registerAndSign(2, _fp(42)); // pitched copy: its own fp differs
-        vm.prank(payer);
-        credits.license{value: 4 ether}(2);
-
-        // challenger supplies a normalised variant that matches the original
-        vm.prank(thief);
-        uint256 cid = credits.challengeVariant{value: BOND}(2, 1, 0, fp, fp);
-
+        (, uint256 copy, uint256 cid) = _variantSetup();
         vm.warp(block.timestamp + 25 hours);
         credits.resolveVariant(cid);
-        (,,,,, bool frozen,,,) = credits.songs(2);
-        assertTrue(frozen, "copy frozen after window");
-        assertEq(credits.balance(alice), 2.4 ether); // 60% of the 4-eth escrow -> original writers
+        assertTrue(_frozen(copy), "copy frozen after window");
+        assertEq(credits.balance(alice), 2.4 ether);
         assertEq(credits.balance(bob), 1.6 ether);
-        assertEq(credits.balance(thief), BOND); // bond returned to the challenger
+        assertEq(credits.balance(thief), BOND, "bond back to the challenger");
     }
 
-    function test_variant_dispute_blocks_autoresolve() public {
-        uint32[] memory fp = _fp(7);
-        _registerAndSign(1, fp);
-        vm.warp(block.timestamp + 1 hours);
-        _registerAndSign(2, _fp(42));
-        vm.prank(thief);
-        uint256 cid = credits.challengeVariant{value: BOND}(2, 1, 0, fp, fp);
-        credits.disputeVariant(cid);
+    function test_variant_cannot_resolve_inside_window() public {
+        (,, uint256 cid) = _variantSetup();
+        vm.expectRevert("in window");
+        credits.resolveVariant(cid);
+    }
+
+    function test_variant_dispute_needs_copy_writer_and_bond() public {
+        (,, uint256 cid) = _variantSetup();
+        vm.deal(payer, 10 ether);
+        vm.prank(payer); // not a writer of the copy
+        vm.expectRevert("not a writer");
+        credits.disputeVariant{value: BOND}(cid, 0);
+        vm.prank(alice);
+        vm.expectRevert("bad bond");
+        credits.disputeVariant{value: 0.1 ether}(cid, 0);
+    }
+
+    function test_variant_false_challenge_loses_both_bonds() public {
+        (, uint256 copy, uint256 cid) = _variantSetup();
+        vm.prank(alice); // writer of the accused copy
+        credits.disputeVariant{value: BOND}(cid, 0);
         vm.warp(block.timestamp + 25 hours);
         vm.expectRevert("disputed");
         credits.resolveVariant(cid);
-
-        // arbiter rules against the challenger -> bond slashed, not frozen
         vm.prank(arbiter);
         credits.finalizeDisputed(cid, false);
-        (,,,,, bool frozen,,,) = credits.songs(2);
-        assertFalse(frozen, "not frozen when challenger loses");
+        assertFalse(_frozen(copy), "not frozen when challenger loses");
+        assertEq(credits.balance(alice), 2 * BOND, "accused writer takes both bonds");
     }
 
     function test_variant_wrong_bond_reverts() public {
         uint32[] memory fp = _fp(7);
-        _registerAndSign(1, fp);
+        uint256 orig = _registerAndSign(fp);
         vm.warp(block.timestamp + 1 hours);
-        _registerAndSign(2, _fp(42));
+        uint256 copy = _registerAndSign(_fp(42));
         vm.prank(thief);
         vm.expectRevert("bad bond");
-        credits.challengeVariant{value: 0.5 ether}(2, 1, 0, fp, fp);
+        credits.challengeVariant{value: 0.5 ether}(copy, orig, 0, fp, fp);
     }
 
     // ---- payee change ----
 
     function test_payee_change_needs_notice() public {
-        _registerAndSign(1, _fp(1));
+        uint256 id = _registerAndSign(_fp(1));
         address newPayee = makeAddr("newAlice");
-        vm.prank(alice);
-        credits.requestPayeeChange(1, 0, newPayee, hex"dead");
+        credits.requestPayeeChange(id, 0, newPayee, hex"dead", false);
         vm.expectRevert("not due");
-        credits.applyPayeeChange(1, 0);
+        credits.applyPayeeChange(id, 0);
         vm.warp(block.timestamp + 73 hours);
-        credits.applyPayeeChange(1, 0);
-        (address p,,) = credits.writerOf(1, 0);
+        credits.applyPayeeChange(id, 0);
+        (address p,,) = credits.writerOf(id, 0);
         assertEq(p, newPayee);
     }
 
     function test_payee_change_rejects_bad_sig() public {
-        _registerAndSign(1, _fp(1));
+        uint256 id = _registerAndSign(_fp(1));
         _mockVerify(false);
-        vm.prank(alice);
         vm.expectRevert("bad PQ sig");
-        credits.requestPayeeChange(1, 0, makeAddr("x"), hex"dead");
+        credits.requestPayeeChange(id, 0, makeAddr("x"), hex"dead", false);
     }
+
+    function test_payee_signature_cannot_be_replayed() public {
+        // the signed bytes carry a per-writer nonce: once used, they change
+        uint256 id = _registerAndSign(_fp(1));
+        address b2 = makeAddr("b2");
+        bytes memory before = credits.payeeSignBytes(id, 0, b2);
+        _mockVerify(false);
+        vm.mockCall(VERIFY, abi.encodeCall(IQorePQC.pqcVerify, (PUB, hex"5151", before)), abi.encode(true));
+        credits.requestPayeeChange(id, 0, b2, hex"5151", false);
+        assertEq(credits.payeeNonce(id, 0), 1);
+        vm.expectRevert("bad PQ sig");
+        credits.requestPayeeChange(id, 0, b2, hex"5151", false);
+    }
+
+    // ---- sealed terms ----
+
+    function test_sealed_terms_checks_shape() public {
+        uint256 id = _registerAndSign(_fp(1));
+        bytes memory ct = new bytes(1568);
+        bytes memory box = new bytes(60);
+        credits.postSealedTerms(id, 1, ct, box);
+        vm.expectRevert("bad kem ciphertext");
+        credits.postSealedTerms(id, 1, new bytes(100), box);
+        vm.expectRevert("not this writer");
+        credits.postSealedTerms(id, 2, ct, box);
+    }
+
+    // ---- fingerprint maths ----
 
     function test_ber_exact_values() public view {
-        uint32[] memory ff = new uint32[](8);
-        uint32[] memory zero = new uint32[](8);
-        for (uint256 i; i < 8; i++) ff[i] = 0xffffffff;
+        uint32[] memory ff = new uint32[](64);
+        uint32[] memory zero = new uint32[](64);
+        uint32[] memory a = new uint32[](64);
+        uint32[] memory b = new uint32[](64);
+        for (uint256 i; i < 64; i++) {
+            ff[i] = 0xffffffff;
+            a[i] = 1000;
+            b[i] = 1001;
+        }
         assertEq(credits.quoteBer(ff, zero, 0), 10000, "all bits differ");
-        uint32[] memory a = new uint32[](8);
-        uint32[] memory b = new uint32[](8);
-        for (uint256 i; i < 8; i++) { a[i] = 1000; b[i] = 1001; }
         assertEq(credits.quoteBer(a, b, 0), 312, "one bit per word");
         assertEq(credits.quoteBer(a, a, 0), 0, "identical");
+        assertEq(credits.quoteBer(a, a, 1), 10000, "63-frame overlap is below the minimum");
     }
 
-    // helper used by test_license_rejects_frozen
-    function _setupCopyAndFreeze() internal {
+    function _setupCopyAndFreeze() internal returns (uint256 copy) {
         uint32[] memory fp = _fp(7);
-        _registerAndSign(1, fp);
+        uint256 orig = _registerAndSign(fp);
         vm.warp(block.timestamp + 1 hours);
-        _registerAndSign(2, fp);
-        credits.challengeDirect(2, 1, 0, fp, fp);
+        copy = _registerAndSign(fp);
+        credits.challengeDirect(copy, orig, 0, fp, fp);
     }
 }

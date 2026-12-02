@@ -2,7 +2,7 @@
 // structured draft the writers review and sign. The model never signs and
 // never moves money — see AI_USAGE.md.
 const KEY = process.env.OPENROUTER_API_KEY || "";
-const MODEL = process.env.CREDITS_AI_MODEL || "anthropic/claude-3.5-sonnet";
+const MODEL = process.env.CREDITS_AI_MODEL || "anthropic/claude-sonnet-5.5";
 
 const SYSTEM = `You convert a messy songwriter co-writing agreement into a split sheet.
 Return ONLY compact JSON, no prose:
@@ -31,7 +31,8 @@ export async function aiDraft(text) {
     headers: { "content-type": "application/json", "authorization": "Bearer " + KEY },
     body: JSON.stringify(body),
   });
-  const j = await r.json();
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) return { error: "model provider: " + String(j.error?.message || r.status).slice(0, 160) };
   const content = j?.choices?.[0]?.message?.content || "";
   let draft;
   try {

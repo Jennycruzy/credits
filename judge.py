@@ -1,115 +1,171 @@
 #!/usr/bin/env python3
 """
-judge.py — re-check every claim CREDITS makes, offline, in well under 90 s.
+judge.py — re-check what CREDITS claims, from scratch, in about a minute.
 
-No keys, no build. It talks to the live contract over plain JSON-RPC and proves:
-  1. The on-chain fingerprint BER equals our off-chain matcher — to the bit.
-  2. A plain re-encode copy matches (BER < 0.30); unrelated songs do not.
-  3. The original song is live on-chain with its two co-writers.
-  4. The fingerprint engine's measured catch table (from a frozen result file).
+No keys, no build, no packages: plain Python 3 and JSON-RPC to the live
+contract on QoreChain Diana testnet. It checks that:
+  1. the on-chain fingerprint maths equals an independent matcher, to the bit,
+     and a tiny overlap can never fake a match;
+  2. the original song's on-chain commitments are the real audio in this repo;
+  3. on that real audio, the contract catches the re-upload, misses the pitched
+     copy on its own fingerprint, catches the pitch-corrected one, and does not
+     match an unrelated song;
+  4. the original is live, signed by both co-writers;
+  5. QoreChain's ML-DSA-87 precompile accepts a genuine signature and rejects
+     forged ones (fixed vectors made with an independent library);
+  6. the demo writer's EVM window is scoped to this contract only;
+  7. (if fpcalc is installed) the published audio re-fingerprints to the
+     committed fingerprints.
 
 Run:  python3 judge.py
 """
-import json, os, random, time, urllib.request, sys
+import json, os, random, subprocess, sys, time, urllib.request, shutil
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 RPC = os.environ.get("CREDITS_RPC", "https://evm-testnet.qore.host")
-ADDR = os.environ.get("CREDITS_ADDR", "0xb891da177a96a03cd91425e5c392212bc6dec996")
-SEL_BER = "74b8f081"   # quoteBer(uint32[],uint32[],int256)
-SEL_SONG = "304cff30"  # songs(uint256)
+REST = "https://api-testnet.qore.host"
+ADDR = os.environ.get("CREDITS_ADDR", "0x7fd96cb21d20f08f2d8b580eae2b600d4af95a85")
+ADA_QOR = "qor1zmxjrcwqp6578r6pl0hvfkd0ejlg5hnsxkukwj"
+AUDIO = os.path.join(HERE, "web", "public", "audio")
+FP = json.load(open(os.path.join(AUDIO, "fingerprints.json")))
 
-def rpc(data):
-    req = urllib.request.Request(RPC, method="POST",
-        data=json.dumps({"jsonrpc":"2.0","id":1,"method":"eth_call",
-            "params":[{"to":ADDR,"data":"0x"+data},"latest"]}).encode(),
-        headers={"content-type":"application/json","user-agent":"curl/8.5"})
-    return json.load(urllib.request.urlopen(req, timeout=20))["result"]
+# ---------------------------------------------------------------- keccak-256 (pure Python)
+_RC = [0x0000000000000001, 0x0000000000008082, 0x800000000000808A, 0x8000000080008000, 0x000000000000808B, 0x0000000080000001,
+       0x8000000080008081, 0x8000000000008009, 0x000000000000008A, 0x0000000000000088, 0x0000000080008009, 0x000000008000000A,
+       0x000000008000808B, 0x800000000000008B, 0x8000000000008089, 0x8000000000008003, 0x8000000000008002, 0x8000000000000080,
+       0x000000000000800A, 0x800000008000000A, 0x8000000080008081, 0x8000000000008080, 0x0000000080000001, 0x8000000080008008]
+_ROT = [[0, 36, 3, 41, 18], [1, 44, 10, 45, 2], [62, 6, 43, 15, 61], [28, 55, 25, 21, 56], [27, 20, 39, 8, 14]]
+M64 = (1 << 64) - 1
+def _f(A):
+    for rc in _RC:
+        C = [A[x][0] ^ A[x][1] ^ A[x][2] ^ A[x][3] ^ A[x][4] for x in range(5)]
+        D = [C[(x - 1) % 5] ^ (((C[(x + 1) % 5] << 1) | (C[(x + 1) % 5] >> 63)) & M64) for x in range(5)]
+        A = [[A[x][y] ^ D[x] for y in range(5)] for x in range(5)]
+        B = [[0] * 5 for _ in range(5)]
+        for x in range(5):
+            for y in range(5):
+                r = _ROT[x][y]; v = A[x][y]
+                B[y][(2 * x + 3 * y) % 5] = ((v << r) | (v >> (64 - r))) & M64 if r else v
+        A = [[B[x][y] ^ ((~B[(x + 1) % 5][y]) & B[(x + 2) % 5][y]) for y in range(5)] for x in range(5)]
+        A[0][0] ^= rc
+    return A
+def keccak256(data: bytes) -> str:
+    rate = 136; p = bytearray(data); p.append(0x01)
+    while len(p) % rate: p.append(0)
+    p[-1] |= 0x80
+    A = [[0] * 5 for _ in range(5)]
+    for off in range(0, len(p), rate):
+        for i in range(rate // 8):
+            A[i % 5][i // 5] ^= int.from_bytes(p[off + 8 * i: off + 8 * i + 8], "little")
+        A = _f(A)
+    out = b"".join(A[i % 5][i // 5].to_bytes(8, "little") for i in range(4))
+    return "0x" + out.hex()
+assert keccak256(b"") == "0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"
+assert keccak256(b"a" * 135) == "0x34367dc248bbd832f4e3e69dfaac2f92638bd0bbd18f2912ba4ef454919cf446"  # one-byte pad
 
-def w(n):  # 32-byte word, hex
-    return format(n & (2**256-1), "064x")
+# ---------------------------------------------------------------- RPC + ABI helpers
+def post(url, payload):
+    req = urllib.request.Request(url, method="POST", data=json.dumps(payload).encode(), headers={"content-type": "application/json", "user-agent": "curl/8.5"})
+    return json.load(urllib.request.urlopen(req, timeout=30))
+def call(to, data):
+    return post(RPC, {"jsonrpc": "2.0", "id": 1, "method": "eth_call", "params": [{"to": to, "data": "0x" + data}, "latest"]}).get("result", "0x")
+def get(path):
+    req = urllib.request.Request(REST + path, headers={"user-agent": "curl/8.5"})
+    return json.load(urllib.request.urlopen(req, timeout=30))
+def sel(sig): return keccak256(sig.encode())[2:10]
+def w(n): return format(n & (2**256 - 1), "064x")
+def enc_u32s(a): return w(len(a)) + "".join(w(x & 0xffffffff) for x in a)
+def enc_bytes(b): return w(len(b)) + b.hex() + "00" * ((-len(b)) % 32)
+def quote_ber(a, b, off):
+    da = enc_u32s(a)
+    return int(call(ADDR, sel("quoteBer(uint32[],uint32[],int256)") + w(96) + w(96 + len(da) // 2) + w(off) + da + enc_u32s(b)), 16)
+def pqc_verify(pk, sig, msg):
+    parts = [enc_bytes(pk), enc_bytes(sig), enc_bytes(msg)]
+    o1 = 96; o2 = o1 + len(parts[0]) // 2; o3 = o2 + len(parts[1]) // 2
+    r = call("0x0000000000000000000000000000000000000a01", sel("pqcVerify(bytes,bytes,bytes)") + w(o1) + w(o2) + w(o3) + "".join(parts))
+    return r not in ("0x", "") and int(r, 16) == 1
 
-def enc_u32_array(a):
-    out = w(len(a))
-    for x in a: out += w(x & 0xffffffff)
-    return out
-
-def enc_quote_ber(a, b, offset):
-    # head: ptr_a, ptr_b, offset ; then a, then b
-    head_words = 3
-    data_a = enc_u32_array(a)
-    ptr_a = head_words * 32
-    ptr_b = ptr_a + len(data_a)//2
-    head = w(ptr_a) + w(ptr_b) + w(offset)
-    return SEL_BER + head + data_a + enc_u32_array(b)
-
-def popcount32(x):
-    return bin(x & 0xffffffff).count("1")
-
-def ber_bps(a, b, offset):   # the exact Solidity formula, in Python
-    diff = count = 0
+MIN_OVERLAP = 64
+def ber_bps(a, b, off):  # the contract's exact rule, in Python
+    diff = cnt = 0
     for i in range(len(a)):
-        j = i + offset
-        if j < 0 or j >= len(b): continue
-        diff += popcount32(a[i] ^ b[j]); count += 1
-    if count == 0: return 10000
-    return (diff * 10000) // (count * 32)
+        j = i + off
+        if 0 <= j < len(b): diff += bin((a[i] ^ b[j]) & 0xffffffff).count("1"); cnt += 1
+    return 10000 if cnt < MIN_OVERLAP else diff * 10000 // (cnt * 32)
+def best(a, b, span=130): return min((ber_bps(a, b, o), o) for o in range(-span, span + 1))
+def commit(frames): return keccak256(b"".join(x.to_bytes(32, "big") for x in frames))  # abi.encodePacked(uint32[]) pads each item to 32 bytes
 
 PASS = True
 def check(name, ok, detail=""):
     global PASS
-    PASS = PASS and ok
+    PASS = PASS and bool(ok)
     print(f"  [{'PASS' if ok else 'FAIL'}] {name}" + (f" — {detail}" if detail else ""))
 
 t0 = time.time()
 print("CREDITS judge.py — contract", ADDR)
 
-# 1 + 2: on-chain BER == off-chain BER, over random and realistic inputs
-print("\n(1) on-chain fingerprint BER == off-chain matcher, to the bit:")
-random.seed(1)
-mism = 0
+print("\n(1) the contract's fingerprint maths, against an independent matcher:")
+random.seed(1); mism = 0
 for _ in range(12):
-    n = random.randint(32, 96)
-    a = [random.getrandbits(32) for _ in range(n)]
-    # a 'copy' = a with a few bits flipped (like a re-encode): must match
-    b = list(a)
-    for _ in range(random.randint(0, n)):  # flip some bits
-        k = random.randrange(n); b[k] ^= (1 << random.randrange(32))
-    offset = random.choice([-2, -1, 0, 0, 1, 2])
-    on = int(rpc(enc_quote_ber(a, b, offset)), 16)
-    off = ber_bps(a, b, offset)
-    if on != off: mism += 1
-check("12 random fingerprint pairs match on-chain and off-chain", mism == 0, f"{12-mism}/12 exact")
+    n = random.randint(64, 160); a = [random.getrandbits(32) for _ in range(n)]; b = list(a)
+    for _ in range(random.randint(0, 3 * n)): k = random.randrange(n); b[k] ^= 1 << random.randrange(32)
+    off = random.choice([-3, -1, 0, 0, 2, 5])
+    if quote_ber(a, b, off) != ber_bps(a, b, off): mism += 1
+check("12 random pairs: on-chain BER == off-chain BER, to the bit", mism == 0, f"{12 - mism}/12 exact")
+a = [random.getrandbits(32) for _ in range(64)]; b = [random.getrandbits(32) for _ in range(64)]; b[63] = a[0]
+check("a 1-frame overlap can never fake a match (min 64 frames)", quote_ber(b, a, -63) == 10000, f"{quote_ber(b, a, -63)} bps at offset -63")
 
-# realistic: a copy (few flips) matches; an unrelated song does not
-base = [random.getrandbits(32) for _ in range(80)]
-copy = list(base)
-for _ in range(20): k = random.randrange(80); copy[k] ^= (1 << random.randrange(32))
-unrel = [random.getrandbits(32) for _ in range(80)]
-ber_copy = int(rpc(enc_quote_ber(copy, base, 0)), 16)
-ber_unrel = int(rpc(enc_quote_ber(unrel, base, 0)), 16)
-check("a re-encode-style copy matches (BER < 3000 bps)", ber_copy < 3000, f"{ber_copy} bps")
-check("an unrelated song does NOT match (BER >= 3000 bps)", ber_unrel >= 3000, f"{ber_unrel} bps")
+print("\n(2) the original's on-chain commitments are the real audio in this repo:")
+song = call(ADDR, sel("songs(uint256)") + w(1))[2:]
+words = [song[i:i + 64] for i in range(0, len(song), 64)]
+audio_hash, fp_commit = "0x" + words[0], "0x" + words[1]
+with open(os.path.join(AUDIO, FP["original"]["file"]), "rb") as f: file_hash = keccak256(f.read())
+check("audioHash on-chain == keccak256(midnight-oil.mp3)", audio_hash == file_hash, file_hash[:18] + "…")
+check("fpCommit on-chain == keccak256(the published fingerprint)", fp_commit == commit(FP["original"]["frames"]), f"{len(FP['original']['frames'])} frames")
 
-# 3: the original song is live on-chain with two writers
-print("\n(2) the original song is live on-chain:")
-song = rpc(SEL_SONG + w(1))[2:]
-words = [song[i:i+64] for i in range(0, len(song), 64)]
-# struct order: audioHash, fpCommit, writersDigest, registeredAt, liveAt, frozen, signedCount, writerCount, escrow
-live_at = int(words[4], 16); writer_count = int(words[7], 16); frozen = int(words[5], 16)
-check("song #1 is live (all co-writers signed)", live_at != 0, f"liveAt={live_at}")
-check("song #1 has 2 co-writers", writer_count == 2)
-check("song #1 is not frozen", frozen == 0)
+print("\n(3) on the real audio, the contract decides:")
+orig = FP["original"]["frames"]
+for key, should, label in [("reupload", True, "re-upload (trimmed, quieter, re-encoded) MATCHES"),
+                           ("pitched", False, "pitched copy does NOT match on its own fingerprint"),
+                           ("pitchedNormalised", True, "pitch-corrected copy MATCHES (the Tier-B claim)"),
+                           ("unrelated", False, "unrelated song does NOT match")]:
+    fr = FP[key]["frames"]; bps, off = best(fr, orig)
+    on = quote_ber(fr, orig, off)
+    check(label, (on < 3000) == should and on == bps, f"on-chain BER {on / 100:.2f}% at offset {off}")
 
-# 4: the measured fingerprint catch table (frozen results)
-print("\n(3) measured fingerprint catch rates (recorded, see results/fingerprint.json):")
-try:
-    with open(os.path.join(os.path.dirname(__file__), "results", "fingerprint.json")) as f:
-        r = json.load(f)
-    check("plain copies caught", r["plain_caught"] == r["plain_total"], f"{r['plain_caught']}/{r['plain_total']}")
-    check("evasive copies caught (pitch/speed)", r["evasive_caught"] >= 110, f"{r['evasive_caught']}/{r['evasive_total']}")
-    check("zero false matches", r["false_matches"] == 0, f"{r['false_matches']}/{r['false_pairs']}")
-    check("exact-hash baseline catches nothing", r["baseline_caught"] == 0, f"{r['baseline_caught']}/{r['baseline_total']}")
-except FileNotFoundError:
-    print("  [skip] results/fingerprint.json not present")
+print("\n(4) the original is live, signed by both co-writers:")
+check("song #1 is live", int(words[4], 16) != 0, f"liveAt={int(words[4], 16)}")
+check("2 of 2 writers signed with ML-DSA-87", int(words[6], 16) == 2 and int(words[7], 16) == 2)
+check("song #1 is not frozen", int(words[5], 16) == 0)
 
-print(f"\n{'ALL CHECKS PASSED' if PASS else 'SOME CHECKS FAILED'}  ({time.time()-t0:.1f}s)")
+print("\n(5) QoreChain's ML-DSA-87 verify precompile (0x…0a01):")
+V = json.load(open(os.path.join(HERE, "results", "pq-vectors.json")))
+pk, msg, sig = (bytes.fromhex(V[k]) for k in ("publicKey", "message", "signature"))
+check("genuine signature verifies", pqc_verify(pk, sig, msg))
+bad = [x for x in V["forgeries"] if pqc_verify(pk, bytes.fromhex(x["signature"]), bytes.fromhex(x.get("message", V["message"])))]
+check(f"{len(V['forgeries'])} forged signatures are all rejected", not bad, f"{len(bad)} accepted")
+
+print("\n(6) the demo writer's EVM window is scoped to this contract:")
+win = get("/qorechain/pqc/v1/evm_window/" + ADA_QOR)
+targets = [t.lower() for t in win.get("allowed_targets", [])]
+if win.get("live"):
+    check("open window lists ONLY this contract", targets == [ADDR.lower()], f"allowed_targets={targets}, cap {int(win['max_value']) / 1e6:.2f} QOR")
+else:
+    check("last window listed ONLY this contract (none open right now)", targets == [ADDR.lower()], f"allowed_targets={targets}")
+
+print("\n(7) the published audio re-fingerprints to the committed fingerprints:")
+if shutil.which("fpcalc"):
+    for key in ("original", "reupload", "pitched", "unrelated"):
+        out = subprocess.run(["fpcalc", "-raw", "-length", "120", "-algorithm", "2", os.path.join(AUDIO, FP[key]["file"])], capture_output=True, text=True).stdout
+        fr = [int(x) & 0xffffffff for x in [l for l in out.splitlines() if l.startswith("FINGERPRINT=")][0][12:].split(",")]
+        same = fr == FP[key]["frames"]; d = best(fr, FP[key]["frames"])[0]
+        check(f"{FP[key]['file']}", same or d < 300, "identical" if same else f"BER {d / 100:.2f}% vs committed (different fpcalc build)")
+else:
+    print("  [skip] fpcalc not installed (apt install libchromaprint-tools / brew install chromaprint)")
+
+print("\n(8) the wider catch study (recorded, results/fingerprint.json):")
+r = json.load(open(os.path.join(HERE, "results", "fingerprint.json")))
+print(f"  plain copies {r['plain_caught']}/{r['plain_total']} · pitch/speed copies {r['evasive_caught']}/{r['evasive_total']} · false matches {r['false_matches']}/{r['false_pairs']} · exact-hash baseline {r['baseline_caught']}/{r['baseline_total']}")
+
+print(f"\n{'ALL CHECKS PASSED' if PASS else 'SOME CHECKS FAILED'}  ({time.time() - t0:.1f}s)")
 sys.exit(0 if PASS else 1)

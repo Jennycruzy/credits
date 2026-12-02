@@ -47,3 +47,22 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 td{padding:9px 0;border-top:1px solid var(--line);color:var(--sub)}
 td.y{color:var(--good)}
 .mono{font-family:var(--mono)}
+/* v2 */
+.navlinks{display:flex;gap:18px;font-size:14px}
+.navlinks a{color:var(--sub);text-decoration:none}
+.navlinks a:hover{color:var(--ink)}
+@media(max-width:760px){.navlinks{display:none}}
+.btn.sm{padding:8px 14px;font-size:13.5px;white-space:nowrap}
+audio{width:100%;margin-top:14px;height:36px}
+textarea{width:100%;min-height:84px;background:#0a0b0e;border:1px solid var(--line);border-radius:10px;color:var(--ink);font-family:var(--mono);font-size:13px;padding:12px;resize:vertical}
+select{background:#0a0b0e;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-family:var(--mono)}
+.card .steps{margin-top:14px}
+.card .step{padding:11px 0;font-size:14.5px}
+.copystate{margin-top:12px;font-size:14px;min-height:20px}
+.attacks{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.atk .res{margin-top:12px;line-height:1.45;word-break:break-word}
+.opened{margin-top:8px;padding:12px 14px;border:1px solid #1f4d3a;border-radius:10px;color:var(--ink);background:#0d1712}
+.warn{color:var(--warn)}
+.log a,.k a{color:var(--accent)}
+.foot a{color:var(--sub)}
+.songcard .stat{font-size:22px}

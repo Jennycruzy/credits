@@ -10,6 +10,9 @@ pragma solidity ^0.8.24;
 library Fingerprint {
     /// @dev Upper bound on frames to keep a challenge's gas bounded.
     uint256 internal constant MAX_FRAMES = 2048;
+    /// @dev A match needs at least this many aligned frames (~8 s of audio),
+    ///      so a chosen offset with a tiny overlap cannot fake a match.
+    uint256 internal constant MIN_OVERLAP = 64;
 
     /// @notice keccak commitment of a frame array, as stored on registration.
     function commit(uint32[] calldata frames) internal pure returns (bytes32) {
@@ -31,7 +34,8 @@ library Fingerprint {
 
     /// @notice Bit-error-rate between `a` and `b`, in basis points (0..10000),
     ///         comparing a[i] against b[i + offset] over the valid overlap.
-    /// @dev Returns 10000 (max) when there is no overlap.
+    /// @dev Returns 10000 (max, never a match) when fewer than MIN_OVERLAP
+    ///      frames overlap.
     function berBps(uint32[] calldata a, uint32[] calldata b, int256 offset)
         internal
         pure
@@ -48,7 +52,7 @@ library Fingerprint {
                 count++;
             }
         }
-        if (count == 0) return 10000;
+        if (count < MIN_OVERLAP) return 10000;
         return (diff * 10000) / (count * 32);
     }
 }

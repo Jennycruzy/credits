@@ -1,134 +1,275 @@
 // CREDITS demo backend — drives the live contract on QoreChain Diana testnet.
-// Every button in the app becomes a real on-chain transaction here.
+// Every button in the app is a real transaction or a real chain query here.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { DirectSecp256k1HdWallet } from "@cosmjs/proto-signing";
-import { buildRegisterPqcKeyMsg, signProofOfPossession, pqcSign } from "@qorechain/sdk";
-import { makeWriter, ensureWindow, bankSend, authState, transport, pub, GAS, CHAIN_ID, REST, fp, fpCommit } from "./lib.mjs";
+import crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { Registry } from "@cosmjs/proto-signing";
+import { pqcSign, bech32ToHex, generatePqcKeypair, EthNativeSigner, KEM_ALGORITHM_ML_KEM_1024, qorechainRegistryTypes } from "@qorechain/sdk";
+import { ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
+import { decodeEventLog, parseEther } from "viem";
+import { makeWriter, ensureWindow, windowOf, nativeTx, transport, authState, pub, GAS, CHAIN_ID, REST, getJson, serial, fingerprintFile, bestOffset, fpCommit } from "./lib.mjs";
 import { aiDraft, aiAvailable } from "./ai.mjs";
+import { makeAttacks } from "./attacks.mjs";
 
-const DIR = "/root/credits/web";
+const DIR = path.dirname(new URL(import.meta.url).pathname);
+const PUBLIC = path.join(DIR, "public");
 const CFG = path.join(DIR, "demo-config.json");
 const cfg = JSON.parse(fs.readFileSync(CFG, "utf8"));
-const ABI = JSON.parse(fs.readFileSync("/root/credits/out/CreditsSplit.sol/CreditsSplit.json", "utf8")).abi;
+const ABI = JSON.parse(fs.readFileSync(path.join(DIR, "../out/CreditsSplit.sol/CreditsSplit.json"), "utf8")).abi;
+const FP = JSON.parse(fs.readFileSync(path.join(PUBLIC, "audio/fingerprints.json"), "utf8"));
 const ADDR = cfg.contract;
-const save = () => fs.writeFileSync(CFG, JSON.stringify(cfg, null, 2));
+const TARGETS = { targets: [ADDR] };
+cfg.copies = cfg.copies || {};
+const save = () => fs.writeFileSync(CFG, JSON.stringify(cfg, null, 2), { mode: 0o600 });
+const explorerTx = (h) => `https://testnet.qorescan.com/tx/${h}`;
 
 let ada, blake, thief;
-async function registerPqc(w) {
-  const st = await authState(w.cosmos);
-  const pop = signProofOfPossession({ chainId: CHAIN_ID, account: w.cosmos, keypair: w.u.pqc });
-  const m = buildRegisterPqcKeyMsg(w.cosmos, { pqcKeypair: w.u.pqc, keyType: "hybrid", proofOfPossession: pop });
-  const r = await w.signer.signAndBroadcast(transport, { chainId: CHAIN_ID, accountNumber: st.accountNumber, sequence: st.sequence, messages: [m], fee: { amount: [{ denom: "uqor", amount: "200000" }], gas: "1200000" } });
-  return r.code === 0;
+const read = (fn, args = []) => pub.readContract({ address: ADDR, abi: ABI, functionName: fn, args });
+const wait = (h) => pub.waitForTransactionReceipt({ hash: h, timeout: 60000 });
+async function writeAs(w, fn, args, { gas = 1500000n, value = 0n } = {}) {
+  await ensureWindow(w, TARGETS);
+  const r = await wait(await w.wc.writeContract({ address: ADDR, abi: ABI, functionName: fn, args, gas, value, ...GAS }));
+  if (r.status !== "success") throw new Error(fn + " reverted on-chain");
+  return r;
 }
-const wait = (h) => pub.waitForTransactionReceipt({ hash: h, timeout: 45000 });
-async function boot() {
-  ada = await makeWriter(cfg.ada.mnemonic);
-  blake = await makeWriter(cfg.blake.mnemonic);
-  if (!cfg.thief) {
-    const m = (await DirectSecp256k1HdWallet.generate(24, { prefix: "qor" })).mnemonic;
-    thief = await makeWriter(m);
-    await ensureWindow(ada);
-    await bankSend(ada, thief.cosmos, 4);
-    await registerPqc(thief);
-    cfg.thief = { mnemonic: m, addr: thief.addr, cosmos: thief.cosmos }; save();
-    console.log("created thief", thief.addr);
-  } else thief = await makeWriter(cfg.thief.mnemonic);
-  console.log("backend ready. contract", ADDR);
-}
-
-async function read(fn, args = []) { return pub.readContract({ address: ADDR, abi: ABI, functionName: fn, args }); }
-async function writeAs(w, fn, args, opts = {}) { await ensureWindow(w); const h = await w.wc.writeContract({ address: ADDR, abi: ABI, functionName: fn, args, gas: opts.gas || 1500000n, value: opts.value || 0n, ...GAS }); return wait(h); }
-async function signSheet(w, id, idx) {
-  const sb = await read("splitSignBytes", [BigInt(id)]);
-  const sig = pqcSign(w.u.pqc.secretKey, Uint8Array.from(Buffer.from(sb.slice(2), "hex")));
-  return writeAs(w, "sign", [BigInt(id), BigInt(idx), "0x" + Buffer.from(sig).toString("hex")]);
-}
+const hexOf = (u8) => "0x" + Buffer.from(u8).toString("hex");
+const bytesOf = (hex) => Uint8Array.from(Buffer.from(hex.replace(/^0x/, ""), "hex"));
 const eth = (wei) => (Number(wei) / 1e18).toFixed(4);
+const rawLog = (e) => (e?.details || e?.shortMessage || e?.message || String(e)).replace(/\s+/g, " ");
+const songView = (s) => ({ live: s[4] !== 0n, frozen: s[5], signed: Number(s[6]), writers: Number(s[7]), escrow: eth(s[8]) });
 
-async function state() {
-  const s1 = await read("songs", [1n]);
-  const out = { contract: ADDR, explorer: `https://testnet.qorescan.com/address/${ADDR}`,
-    original: { id: 1, live: s1[4] !== 0n, frozen: s1[5], escrow: eth(s1[8]) },
+// ------------------------------------------------------------------ state
+async function state(q) {
+  const ids = String(q.get("ids") || "").split(",").map(Number).filter(n => n > 1 && cfg.copies[n]).slice(-6);
+  const now = Number((await pub.getBlock()).timestamp); // contract time = block time
+  const out = {
+    contract: ADDR, explorer: `https://testnet.qorescan.com/address/${ADDR}`, counterWindow: cfg.counterWindow,
+    original: { id: 1, title: "Midnight Oil", ...songView(await read("songs", [1n])) },
     writers: [{ name: "Ada", share: "60%", addr: cfg.ada.addr, balance: eth(await read("balance", [cfg.ada.addr])) },
               { name: "Blake", share: "40%", addr: cfg.blake.addr, balance: eth(await read("balance", [cfg.blake.addr])) }],
-    copies: [] };
-  for (const c of (cfg.copies || [])) {
-    const cs = await read("songs", [BigInt(c.id)]);
-    out.copies.push({ id: c.id, live: cs[4] !== 0n, frozen: cs[5], escrow: eth(cs[8]) });
+    copies: [],
+  };
+  for (const id of ids) {
+    const c = cfg.copies[id];
+    const v = { id, kind: c.kind, title: c.title, file: c.file, ...songView(await read("songs", [BigInt(id)])) };
+    if (c.cid) {
+      const ch = await read("variantChallenges", [BigInt(c.cid)]);
+      v.challenge = { id: c.cid, resolveAt: Number(ch[4]), disputed: ch[5], resolved: ch[6], secondsLeft: Math.max(0, Number(ch[4]) - now) };
+    }
+    out.copies.push(v);
   }
   return out;
 }
 
-// thief registers a copy of the original (same fingerprint), signs it live
-async function registerCopy() {
-  const id = cfg.nextSongId++; save();
-  const frames = cfg.originalFrames;
-  await writeAs(thief, "register", [BigInt(id), "0x" + "22".repeat(32), fpCommit(frames), [thief.addr], [10000]], { gas: 700000n });
-  await signSheet(thief, id, 0);
-  (cfg.copies = cfg.copies || []).push({ id, licensed: false }); save();
-  return { id };
-}
-async function licenseCopy(id) { const r = await writeAs(thief, "license", [BigInt(id)], { value: 20000000000000000n, gas: 400000n }); return { tx: r.transactionHash }; }
-async function challenge(id) {
-  const frames = cfg.originalFrames;
-  const r = await writeAs(ada, "challengeDirect", [BigInt(id), 1n, 0n, frames, frames], { gas: 1200000n });
-  const cs = await read("songs", [BigInt(id)]);
-  return { tx: r.transactionHash, frozen: cs[5] };
+async function windowView() {
+  const w = await windowOf(ada);
+  return { live: w.live, allowedTargets: w.allowed_targets, remainingTxs: w.remaining_txs, remainingValueQor: (Number(w.remaining_value || 0) / 1e6).toFixed(2), remainingBlocks: w.remaining_blocks };
 }
 
-// --- attack panel (live) ---
-async function attackChangePayee() {
-  // leaked classical key tries to change a payee with a bogus ML-DSA signature
+// ------------------------------------------------------------------ the thief + the catch
+const COPY = {
+  reupload: { title: "Midnight Oil (re-upload)", ...FP.reupload },
+  pitched: { title: "Midnight Lights", ...FP.pitched },
+};
+async function registerCopy({ kind }) {
+  const c = COPY[kind]; if (!c) throw new Error("unknown copy");
+  return serial(async () => {
+    const r = await writeAs(thief, "register", [c.audioHash, fpCommit(c.frames), [thief.addr], [10000]], { gas: 600000n });
+    const id = Number(await read("songCount"));
+    const sb = await read("splitSignBytes", [BigInt(id)]);
+    const r2 = await writeAs(thief, "sign", [BigInt(id), 0n, hexOf(pqcSign(thief.u.pqc.secretKey, bytesOf(sb))), false]);
+    cfg.copies[id] = { kind, title: c.title, file: c.file }; save();
+    return { id, txs: [explorerTx(r.transactionHash), explorerTx(r2.transactionHash)] };
+  });
+}
+async function licenseCopy({ id }) {
+  if (!cfg.copies[id]) throw new Error("not a demo copy");
+  return serial(async () => {
+    const r = await writeAs(blake, "license", [BigInt(id)], { gas: 300000n, value: parseEther("0.02") });
+    return { tx: explorerTx(r.transactionHash), paid: "0.02" };
+  });
+}
+// Tier A: the copy's OWN fingerprint matches -> trustless freeze, now.
+async function catchDirect({ id }) {
+  const c = cfg.copies[id]; if (!c) throw new Error("not a demo copy");
+  const fpc = COPY[c.kind];
+  const best = bestOffset(fpc.frames, FP.original.frames);
+  const onchainBer = Number(await read("quoteBer", [fpc.frames, FP.original.frames, BigInt(best.offset)]));
+  if (onchainBer >= 3000) return { caught: false, ber: onchainBer, offset: best.offset, reason: "no match: the copy's own fingerprint is too far from the original (pitch/speed changed). Tier A cannot catch it — use the bonded challenge." };
+  return serial(async () => {
+    const r = await writeAs(ada, "challengeDirect", [BigInt(id), 1n, BigInt(best.offset), fpc.frames, FP.original.frames], { gas: 4000000n });
+    return { caught: true, ber: onchainBer, offset: best.offset, tx: explorerTx(r.transactionHash), gasUsed: r.gasUsed.toString() };
+  });
+}
+// Tier B: a challenger posts a pitch-normalised fingerprint of the copy + a bond.
+async function catchVariant({ id }) {
+  const c = cfg.copies[id]; if (!c || c.kind !== "pitched") throw new Error("Tier B is for the pitched copy");
+  if (c.cid) return { already: true, cid: c.cid };
+  return serial(async () => {
+    const n = FP.pitchedNormalised;
+    const r = await writeAs(ada, "challengeVariant", [BigInt(id), 1n, BigInt(n.offset), n.frames, FP.original.frames], { gas: 4000000n, value: BigInt(cfg.bond) });
+    c.cid = Number(await read("variantCount")); save();
+    return { cid: c.cid, ber: n.bps, tx: explorerTx(r.transactionHash), bond: eth(BigInt(cfg.bond)), windowSeconds: cfg.counterWindow };
+  });
+}
+// Anyone can check a Tier-B claim: re-derive the normalised fingerprint from
+// the copy's published audio and compare on-chain.
+async function recompute({ id }) {
+  const c = cfg.copies[id]; if (!c || c.kind !== "pitched") throw new Error("only the pitched copy");
+  const tmp = path.join("/tmp", "credits-norm-" + crypto.randomBytes(4).toString("hex") + ".wav");
   try {
-    await pub.simulateContract({ address: ADDR, abi: ABI, functionName: "requestPayeeChange", args: [1n, 0n, thief.addr, "0xdead"], account: ada.account });
-    return { rejected: false, detail: "UNEXPECTEDLY ACCEPTED" };
-  } catch (e) { return { rejected: true, detail: (e.shortMessage || e.message || "").slice(0, 140) }; }
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-i", path.join(PUBLIC, "audio", FP.pitched.file), "-af", FP.pitchedNormalised.transform, "-c:a", "pcm_s16le", tmp]);
+    const frames = fingerprintFile(tmp);
+    const best = bestOffset(frames, FP.original.frames);
+    const ber = Number(await read("quoteBer", [frames, FP.original.frames, BigInt(best.offset)]));
+    return { frames: frames.length, offset: best.offset, ber, sameAsPosted: JSON.stringify(frames) === JSON.stringify(FP.pitchedNormalised.frames), transform: FP.pitchedNormalised.transform };
+  } finally { fs.rmSync(tmp, { force: true }); }
 }
-async function attackClassicalOnly() {
-  // a classical-only native tx from a PQ-registered account
-  const { SigningStargateClient, defaultRegistryTypes } = await import("@cosmjs/stargate");
-  const { DirectSecp256k1HdWallet, Registry } = await import("@cosmjs/proto-signing");
-  const { qorechainRegistryTypes, toBase } = await import("@qorechain/sdk");
-  const wallet = await DirectSecp256k1HdWallet.fromMnemonic(cfg.ada.mnemonic, { prefix: "qor" });
-  const [acc] = await wallet.getAccounts();
-  const registry = new Registry([...defaultRegistryTypes, ...qorechainRegistryTypes]);
-  const ssc = await SigningStargateClient.connectWithSigner("https://rpc-testnet.qore.host", wallet, { registry });
-  const a = await authState(acc.address);
-  const txRaw = await ssc.sign(acc.address, [{ typeUrl: "/cosmos.bank.v1beta1.MsgSend", value: { fromAddress: acc.address, toAddress: acc.address, amount: [{ denom: "uqor", amount: "1" }] } }], { amount: [{ denom: "uqor", amount: "150000" }], gas: "1000000" }, "", { accountNumber: a.accountNumber, sequence: a.sequence, chainId: CHAIN_ID });
-  const { TxRaw } = await import("cosmjs-types/cosmos/tx/v1beta1/tx");
-  const t = await transport.broadcastTx(TxRaw.encode(txRaw).finish());
-  return { rejected: t.code !== 0, detail: (t.rawLog || "").slice(0, 140), code: t.code };
+async function resolve({ id }) {
+  const c = cfg.copies[id]; if (!c?.cid) throw new Error("no challenge");
+  return serial(async () => {
+    try { await pub.simulateContract({ address: ADDR, abi: ABI, functionName: "resolveVariant", args: [BigInt(c.cid)], account: ada.account }); }
+    catch (e) { const ch = await read("variantChallenges", [BigInt(c.cid)]); const left = Number(ch[4]) - Number((await pub.getBlock()).timestamp); return { ok: false, reason: left >= 0 ? `the counter-window is still open (${left + 1} s by block time) — anyone can dispute until then` : rawLog(e).slice(0, 120) }; }
+    const r = await writeAs(ada, "resolveVariant", [BigInt(c.cid)], { gas: 600000n });
+    return { ok: true, tx: explorerTx(r.transactionHash) };
+  });
 }
 
+// ------------------------------------------------------------------ co-write with your own QoreX wallet
+async function cowriteStart({ address }) {
+  if (!/^qor1[02-9ac-hj-np-z]{38}$/.test(String(address))) throw new Error("expected a qor1… address");
+  const hex = bech32ToHex(address);
+  const st = await pub.readContract({ address: "0x0000000000000000000000000000000000000a02", abi: [{ type: "function", name: "pqcKeyStatus", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "bool" }, { type: "uint8" }, { type: "bytes" }, { type: "bool" }] }], functionName: "pqcKeyStatus", args: [hex] });
+  if (!st[0] || !st[3] || st[1] !== 1) return { ok: false, reason: "This QoreX account has no registered, possession-proven ML-DSA-87 key on testnet yet. In QoreX, switch to testnet and register your post-quantum key, then try again." };
+  return serial(async () => {
+    const r = await writeAs(ada, "register", [FP.unrelated.audioHash, fpCommit(FP.unrelated.frames), [hex, ada.addr], [5000, 5000]], { gas: 700000n });
+    const id = Number(await read("songCount"));
+    const sb = await read("splitSignBytes", [BigInt(id)]);
+    await writeAs(ada, "sign", [BigInt(id), 1n, hexOf(pqcSign(ada.u.pqc.secretKey, bytesOf(sb))), false]);
+    cfg.cowrites = cfg.cowrites || {}; cfg.cowrites[id] = { address }; save();
+    return { ok: true, id, evmAddress: hex, signBytes: sb, walletBytes: await read("walletSignBytes", [sb]), pubkeyBytes: (st[2].length - 2) / 2, tx: explorerTx(r.transactionHash) };
+  });
+}
+async function cowriteSign({ id, signature }) {
+  if (!cfg.cowrites?.[id]) throw new Error("not a co-write song");
+  let sig = String(signature || "").trim();
+  sig = /^(0x)?[0-9a-fA-F]+$/.test(sig) ? "0x" + sig.replace(/^0x/, "") : hexOf(Buffer.from(sig, "base64"));
+  if ((sig.length - 2) / 2 !== 4627) throw new Error("expected a 4627-byte ML-DSA-87 signature");
+  return serial(async () => {
+    try { await pub.simulateContract({ address: ADDR, abi: ABI, functionName: "sign", args: [BigInt(id), 0n, sig, true], account: ada.account }); }
+    catch (e) { return { ok: false, reason: (e.shortMessage || e.message || "").slice(0, 160) }; }
+    const r = await writeAs(ada, "sign", [BigInt(id), 0n, sig, true]);
+    const s = songView(await read("songs", [BigInt(id)]));
+    return { ok: true, live: s.live, tx: explorerTx(r.transactionHash) };
+  });
+}
+
+// ------------------------------------------------------------------ sealed deal terms (ML-KEM-1024)
+const WRITERS = () => [{ name: "Ada", w: ada, seed: cfg.kem.ada }, { name: "Blake", w: blake, seed: cfg.kem.blake }];
+async function kemKeys() {
+  const out = [];
+  for (const { name, w } of WRITERS()) { const k = await getJson("/qorechain/pqc/v1/kem/" + w.cosmos); out.push({ name, cosmos: w.cosmos, publicKey: k.key?.public_key, algorithm: k.key?.algorithm_name }); }
+  return { songId: 1, writers: out };
+}
+async function sealPost({ writerIndex, kemCiphertext, box }) {
+  const i = Number(writerIndex); if (i !== 0 && i !== 1) throw new Error("writer 0 or 1");
+  const ct = String(kemCiphertext), bx = String(box);
+  if (!/^0x[0-9a-f]{3136}$/i.test(ct)) throw new Error("ML-KEM-1024 ciphertext must be 1568 bytes");
+  if (!/^0x[0-9a-f]+$/i.test(bx) || bx.length > 2 + 8192) throw new Error("bad box");
+  return serial(async () => {
+    const r = await writeAs(ada, "postSealedTerms", [1n, BigInt(i), ct, bx], { gas: 600000n });
+    return { tx: explorerTx(r.transactionHash), hash: r.transactionHash };
+  });
+}
+// Opening needs the writer's ML-KEM secret key. In a real deployment that key
+// lives on the writer's device; for the two demo writers the demo server holds it.
+async function openSealed({ hash }) {
+  if (!/^0x[0-9a-f]{64}$/i.test(String(hash))) throw new Error("tx hash");
+  const rc = await pub.getTransactionReceipt({ hash });
+  const log = rc.logs.find(l => l.address.toLowerCase() === ADDR.toLowerCase());
+  const ev = decodeEventLog({ abi: ABI, data: log.data, topics: log.topics });
+  if (ev.eventName !== "SealedTerms") throw new Error("not a sealed-terms tx");
+  const idx = Number(ev.args.writerIndex);
+  const { name, seed } = WRITERS()[idx];
+  const { secretKey } = ml_kem1024.keygen(bytesOf(seed));
+  const shared = ml_kem1024.decapsulate(bytesOf(ev.args.kemCiphertext), secretKey);
+  const key = crypto.hkdfSync("sha256", shared, new Uint8Array(0), Buffer.from(`credits-terms-v1|${ev.args.songId}|${idx}`), 32);
+  const box = bytesOf(ev.args.box);
+  const d = crypto.createDecipheriv("aes-256-gcm", Buffer.from(key), box.subarray(0, 12));
+  d.setAuthTag(box.subarray(box.length - 16));
+  const text = Buffer.concat([d.update(box.subarray(12, box.length - 16)), d.final()]).toString("utf8");
+  return { writer: name, text, block: rc.blockNumber.toString() };
+}
+
+// ------------------------------------------------------------------ attack panel (live) — see attacks.mjs
+let attacks;
+// ------------------------------------------------------------------ http
 const routes = {
-  "GET /api/state": () => state(),
-  "POST /api/register-copy": () => registerCopy(),
-  "POST /api/license-copy": (b) => licenseCopy(b.id),
-  "POST /api/challenge": (b) => challenge(b.id),
-  "POST /api/attack/change-payee": () => attackChangePayee(),
-  "POST /api/attack/classical-only": () => attackClassicalOnly(),
+  "GET /api/state": (b, q) => state(q),
+  "GET /api/window": () => windowView(),
+  "GET /api/fingerprints": () => ({ reupload: { bps: FP.reupload.bps, offset: FP.reupload.offset, how: FP.reupload.how }, pitched: { bps: FP.pitched.bps, how: FP.pitched.how }, normalised: { bps: FP.pitchedNormalised.bps }, unrelated: { bps: FP.unrelated.bps }, frames: { original: FP.original.frames.length } }),
+  "POST /api/copy": (b) => registerCopy(b),
+  "POST /api/license": (b) => licenseCopy(b),
+  "POST /api/catch-direct": (b) => catchDirect(b),
+  "POST /api/catch-variant": (b) => catchVariant(b),
+  "POST /api/recompute": (b) => recompute(b),
+  "POST /api/resolve": (b) => resolve(b),
+  "POST /api/cowrite/start": (b) => cowriteStart(b),
+  "POST /api/cowrite/sign": (b) => cowriteSign(b),
+  "GET /api/kem": () => kemKeys(),
+  "POST /api/seal": (b) => sealPost(b),
+  "POST /api/open": (b) => openSealed(b),
   "GET /api/ai-status": () => ({ available: aiAvailable() }),
   "POST /api/ai-draft": (b) => aiDraft(b.text || ""),
 };
+for (const name of ["forge-signature", "leaked-key-payout", "classical-only", "key-swap", "window-target", "window-cap", "kem-degenerate"]) routes["POST /api/attack/" + name] = () => attacks[name]();
 
+// light per-visitor limit on anything that sends a transaction
+const hits = new Map();
+function limited(ip, key) {
+  if (!key.startsWith("POST") || key.includes("ai-draft") || key.includes("recompute")) return false;
+  const now = Date.now(), arr = (hits.get(ip) || []).filter(t => now - t < 10 * 60 * 1000);
+  arr.push(now); hits.set(ip, arr); return arr.length > 40;
+}
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".mp4": "video/mp4", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
 const server = http.createServer(async (req, res) => {
-  const key = req.method + " " + req.url.split("?")[0];
-  const send = (code, obj) => { res.writeHead(code, { "content-type": "application/json", "access-control-allow-origin": "*" }); res.end(JSON.stringify(obj)); };
-  if (req.method === "OPTIONS") return send(200, {});
+  const url = new URL(req.url, "http://x");
+  const key = req.method + " " + url.pathname;
+  const send = (code, obj) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(obj)); };
   const h = routes[key];
   if (!h) {
-    // static files
-    let f = req.url === "/" ? "/index.html" : (req.url.split("?")[0]);
-    if (f === "/app" || f === "/app/") f = "/app.html";
-    const fp2 = path.join(DIR, "public", f);
-    if (fs.existsSync(fp2) && fs.statSync(fp2).isFile()) { const ext = path.extname(fp2); res.writeHead(200, { "content-type": ext === ".html" ? "text/html" : ext === ".js" ? "text/javascript" : ext === ".css" ? "text/css" : ext === ".mp4" ? "video/mp4" : "text/plain" }); return res.end(fs.readFileSync(fp2)); }
-    return send(404, { error: "not found" });
+    if (req.method !== "GET" && req.method !== "HEAD") return send(405, { error: "method" });
+    let f = url.pathname === "/" ? "/index.html" : (url.pathname === "/app" || url.pathname === "/app/") ? "/app.html" : url.pathname;
+    let full;
+    try { full = path.resolve(PUBLIC, "." + decodeURIComponent(f)); } catch { return send(400, { error: "bad path" }); }
+    if (!full.startsWith(PUBLIC + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return send(404, { error: "not found" });
+    const size = fs.statSync(full).size, type = TYPES[path.extname(full)] || "application/octet-stream";
+    const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range || "");
+    if (range && (type.startsWith("audio") || type.startsWith("video"))) {
+      const start = range[1] ? Number(range[1]) : 0, end = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+      res.writeHead(206, { "content-type": type, "content-range": `bytes ${start}-${end}/${size}`, "accept-ranges": "bytes", "content-length": end - start + 1 });
+      return fs.createReadStream(full, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { "content-type": type, "content-length": size, "accept-ranges": "bytes" });
+    return fs.createReadStream(full).pipe(res);
   }
-  let body = {}; if (req.method === "POST") { const chunks = []; for await (const c of req) chunks.push(c); try { body = JSON.parse(Buffer.concat(chunks).toString() || "{}"); } catch {} }
-  try { send(200, await h(body)); } catch (e) { console.error(e); send(500, { error: (e.message || String(e)).slice(0, 200) }); }
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",").pop().trim(); // nginx appends the real client last
+  if (limited(ip, key)) return send(429, { error: "Easy — that's a lot of transactions from one visitor. Try again in a few minutes." });
+  let body = {};
+  if (req.method === "POST") { const chunks = []; let n = 0; for await (const c of req) { n += c.length; if (n > 64 * 1024) return send(413, { error: "too large" }); chunks.push(c); } try { body = JSON.parse(Buffer.concat(chunks).toString() || "{}"); } catch {} }
+  try { send(200, await h(body, url.searchParams)); } catch (e) { console.error(key, e); send(500, { error: rawLog(e).slice(0, 220) }); }
 });
+
+async function boot() {
+  ada = await makeWriter(cfg.ada.mnemonic);
+  blake = await makeWriter(cfg.blake.mnemonic);
+  thief = await makeWriter(cfg.thief.mnemonic);
+  attacks = makeAttacks({ ada, thief, ADDR, ABI });
+  console.log("backend ready. contract", ADDR);
+}
 await boot();
-server.listen(8812, () => console.log("CREDITS demo on :8812"));
+const PORT = Number(process.env.PORT || 8812);
+server.listen(PORT, "127.0.0.1", () => console.log("CREDITS demo on 127.0.0.1:" + PORT));
